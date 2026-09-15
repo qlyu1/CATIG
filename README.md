@@ -1,0 +1,391 @@
+# Vivo-sgRNA v2
+
+Vivo-sgRNA v2 是面向研究人员的 sgRNA 设计与评估平台，提供 human/mouse 基因组支持以及 CRISPRi、CRISPRa 和 CRISPR-KO 多种设计模式。用户选择实验设计目标，服务端根据已批准的算法 Profile 组合候选生成、活性评分、脱靶评估和文库筛选组件。算法组件通过明确的端口解析，模式策略与具体工具解耦，便于在完成验证后增加新的核酸酶、评分模型或设计模式。系统采用前后端分离架构：Vue 3 用户端负责交互，FastAPI 提供 API，Design Worker 执行长时算法任务，SQLite 保存任务元数据，版本化参考数据保证结果可追溯。
+
+## 项目结构
+
+```text
+sgRNA-v2/
+├── frontend/          Vue 3 + Vite 用户端
+├── backend/           FastAPI、Worker、算法和数据库
+├── reference-data/    运行时参考数据（大型文件由部署环境管理）
+├── runtime/           SQLite、任务产物和 Worker 运行状态
+├── deploy/             Dockerfile、Compose 和 Nginx 配置
+├── scripts/            开发、构建、数据准备和校验脚本
+├── contracts/          API 接口契约
+└── docs/               架构、产品、算法和部署规范
+```
+
+## 快速开始
+
+### 运行环境
+
+开发环境要求：
+
+- Python 3.11 及以上（推荐 3.12）
+- Node.js 22 及以上、pnpm 10 及以上
+- CRISPRitz 工具及与之匹配的参考数据
+- 支持 OpenMP 的 GCC（本地算法编译使用；macOS：`brew install gcc`，Debian/Ubuntu：`sudo apt-get install g++`）
+
+后端支持 venv/pip 和 Conda，二者使用同一份项目依赖定义。推荐通过统一入口初始化环境：
+
+```bash
+cp -n .env.example .env
+./scripts/dev.sh setup --venv
+# 或
+./scripts/dev.sh setup --conda
+```
+
+`--venv` 创建或更新 `backend/.venv`；`--conda` 使用 `backend/environment.yml`，环境名可通过 `VIVO_SGRNA_CONDA_ENV` 指定。环境初始化由 `dev.sh` 统一管理，`scripts/ops/setup_venv.sh` 和 `setup_conda.sh` 作为兼容性包装保留。
+
+已有 `.env` 时保留现有配置。API、Worker、管理员命令和数据库迁移统一读取项目根目录 `.env`，系统环境变量优先。原生开发默认使用根目录的 `runtime/`、`reference-data/` 和 `runtime/app.db`；Compose 显式覆盖容器路径，正式部署启用 Secure Cookie，开发 Compose 使用 HTTP Cookie。SMTP 与任务密钥由两个 Compose 共同读取。
+
+从旧配置升级时，原生开发环境应移除 `.env` 中指向 `/srv/vivo-sgrna/` 的三个路径设置，或改为本机绝对路径，并设置 `VIVO_SGRNA_ENVIRONMENT=development`、`VIVO_SGRNA_ADMIN_COOKIE_SECURE=false`。正式 Compose 会设置其生产值。自定义数据库时，API、迁移和管理命令使用同一 `VIVO_SGRNA_DATABASE_URL`。
+
+前端依赖安装：
+
+```bash
+cd frontend
+pnpm install --frozen-lockfile
+```
+
+### 启动开发服务
+
+在项目根目录启动 API 和 Design Worker：
+
+```bash
+./scripts/dev.sh
+```
+
+在另一个终端窗口启动前端：
+
+```bash
+cd frontend
+pnpm dev
+```
+
+用户端默认地址为 `http://127.0.0.1:3320`，API 默认监听 `127.0.0.1:8000`。从其他机器访问开发页面时，将前端绑定到所有网卡：
+
+```bash
+cd frontend
+pnpm dev --host 0.0.0.0 --port 3320
+```
+
+如需将 API 暴露给局域网客户端，使用 `./scripts/dev.sh all --host 0.0.0.0`。生产环境不使用 `dev.sh`，应采用 [部署规范](docs/deployment.md) 中定义的 Compose 流程。
+
+## 接口契约同步
+
+后端 Pydantic 模型和路由是接口契约的来源。后端接口发生变化时，先生成契约，再更新前端类型：
+
+```bash
+cd backend
+./.venv/bin/vivo-sgrna-api-contract
+cd ../frontend
+pnpm generate:api-types
+```
+
+Conda 环境使用 `conda run -n <环境名> vivo-sgrna-api-contract` 执行契约生成。`--output PATH` 可指定契约输出位置，默认是 `contracts/api-contract.json`。提交前确认 `contracts/api-contract.json` 与 `frontend/src/api/generated/contract.ts` 保持同步。
+
+## 参考数据
+
+生产运行所需的 FASTA、GENCODE GTF、FANTOM5 annotation/coordinate/TPM、liftover 和 CRISPRitz 资源由部署环境提供，Git 仓库仅保存资源清单和小型测试数据。参考数据构建器采用离线模式，输入范围限定为显式路径，运行时资源统一来自 V2 的 `reference-data/`。
+
+脱靶搜索使用 CRISPRitz 2.6.6 的无损种子索引加速实现。参考数据保留原始工具、
+`tool/sourceCode/CRISPRofiler/` C++ 源码、完整搜索基因组和 CFD 参数；构建过程保持参考数据只读。
+`./scripts/dev.sh all` 或 `./scripts/dev.sh worker` 自动编译并复用 `runtime/native/` 中的本机程序，
+源码变化后自动重新编译。Docker 镜像构建时完成 Linux 编译，最终镜像保留运行库、编译产物和源码许可信息，不安装编译器。
+编译缓存由源码及平台摘要标识；镜像与挂载参考源码不匹配时，Worker 在领取任务前报错，重新构建镜像即可。
+
+### 构建与校验
+
+TSS 补充注释原始文件保存在 `raw-data/annotations/`，按物种、来源和版本组织：
+
+- `human/mane/v1.5/`：MANE v1.5 summary、版本说明和 GRCh38.p14 染色体名称映射。
+- `mouse/refseq/108.20200622/`：GRCm38.p6 RefSeq GFF（包含 Select 标记）、染色体名称映射、发布说明及官方校验清单。
+- `mouse/ncbi-gene/2026-09-10/`：NCBI Gene ID 与 Ensembl Gene ID 的映射快照；导入时筛选 taxon `10090` 并检查映射唯一性。
+- `mouse/ensembl/100/`：与 GENCODE M25 对应的 Ensembl 100 基因、转录本和表结构元数据，用于读取官方 canonical 转录本标识。
+
+下载地址、文件大小、SHA-256 及校验结果记录在本地 [数据来源清单](raw-data/sources.json)。
+`raw-data/` 用于保存原始输入，排除在 Git 和 Docker 构建上下文之外；`reference-data/` 用于保存构建后的运行时资源。
+上述目录仅包含新增 TSS 注释。已有完整运行时参考数据时，可仅发布注释更新。在项目根目录激活后端环境后执行：
+
+```bash
+source backend/.venv/bin/activate
+
+python scripts/prepare_reference_data.py \
+  --tss-only \
+  --tss-sources ./raw-data/sources.json \
+  --output-dir ./reference-data \
+  --release-id vivo-sgrna-reference-2026.09-tss5
+
+python scripts/verify_reference_data.py --require-complete
+```
+
+Conda 环境使用 `conda activate <后端环境名>` 替代上面的 venv 激活命令。
+当前运行时注释为 `vivo-sgrna-reference-2026.09-tss4`，包含逐峰身份核验和关联冲突审计。上面的 `tss5` 是下一次重建的示例发布标识。算法优先检查可靠 FANTOM 峰；启用回退后，注释缺失、活性不足、关联歧义或峰坐标映射失败可改用经独立校验的通用 TSS，并保留原始原因。完整规则见 [算法说明](docs/algorithm.md)。更新后重启 API 和 Worker，刷新前端并重新检查任务配置。
+
+`--tss-only` 更新既有参考目录中的注释和 FANTOM 基因身份关联；`--tss-sources` 指定含版本和校验值的原始文件清单；`--release-id` 每次使用新的发布标识。
+新数据库、来源归档和 `import-report.json` 保存在 `annotations/tss/<release-id>/`，校验完成后原子切换资源清单。构建失败时现有资源清单保持原状；原数据库保留以供人工回退。
+
+从完整原始数据构建全部运行资源时执行：
+
+```bash
+./scripts/prepare_reference_data.py \
+  --raw-dir /data/sgrna/raw \
+  --tss-sources ./raw-data/sources.json \
+  --output-dir ./reference-data \
+  --release-id vivo-sgrna-reference-2026.09 \
+  --replace
+
+./scripts/verify_reference_data.py --deep --require-complete
+```
+
+`--replace` 用于确认替换已有 `reference-data/` 的场景。构建过程先写入临时目录，资源、manifest 和 checksum 全部通过后执行原子替换；校验失败时保留现有目录。
+
+原始输入目录至少包含：
+
+```text
+/data/sgrna/raw/
+├── annotations/gencode.v48.annotation.gtf.gz
+├── annotations/gencode.vM25.annotation.gtf.gz
+├── genomes/hg38.fa.gz
+├── genomes/mm10.fa.gz
+├── liftover/liftOver
+├── liftover/hg19ToHg38.over.chain.gz
+├── liftover/mm9ToMm10.over.chain.gz
+├── fantom5/human/*ann*.txt.gz
+├── fantom5/human/*coord*.bed.gz
+├── fantom5/human/*tpm*.txt.gz
+├── fantom5/mouse/*ann*.txt.gz
+├── fantom5/mouse/*coord*.bed.gz
+├── fantom5/mouse/*tpm*.txt.gz
+└── crispritz/2.6.6/{tool,genomes/{hg38,mm10},pam}/
+```
+
+GTF、FASTA 和 FANTOM5 表格支持压缩或未压缩格式。FANTOM5 和 CRISPRitz 目录可分别通过 `--human-fantom-dir`、`--mouse-fantom-dir` 和 `--crispritz-dir` 显式指定。完整参数可通过以下命令查看：
+
+```bash
+./scripts/prepare_reference_data.py --help
+./scripts/verify_reference_data.py --help
+```
+
+`prepare_reference_data.py` 的 `--raw-dir`、`--output-dir`、`--release-id`、`--schema` 用于指定输入、输出和 manifest 版本；`verify_reference_data.py` 的 `--reference-root`、`--manifest` 用于校验非默认目录，`--deep` 计算完整 checksum，`--require-complete` 将 pending checksum 视为失败。
+
+## 开发脚本
+
+以下命令均从项目根目录执行。
+
+### `dev.sh`
+
+```bash
+./scripts/dev.sh all
+./scripts/dev.sh api
+./scripts/dev.sh worker
+```
+
+`all` 同时启动 API 和 Worker；`api` 仅启动 FastAPI；`worker` 仅启动 Design Worker；省略模式时默认为 `all`。
+
+```bash
+./scripts/dev.sh api --reload
+./scripts/dev.sh all --no-reload
+```
+
+`--reload` 和 `--no-reload` 控制 API 热重载，生产环境默认关闭。
+
+```bash
+./scripts/dev.sh all --no-migrate
+```
+
+`--no-migrate` 跳过启动前的 Alembic migration，适用于 migration 已由外部流程完成的环境。
+
+```bash
+./scripts/dev.sh api --python /opt/venvs/sgrna/bin/python
+```
+
+`--python PATH` 指定 Python 可执行文件；在 `setup --venv` 模式下，它作为创建 venv 的基础 Python。
+
+```bash
+./scripts/dev.sh api --host 0.0.0.0 --port 8010
+```
+
+`--host HOST` 和 `--port PORT` 覆盖 API 监听地址和端口，端口范围为 `1`–`65535`。`--venv` 和 `--conda` 仅用于 `setup` 模式。
+
+```bash
+./scripts/dev.sh --help
+```
+
+`-h`/`--help` 显示完整帮助。`VIVO_SGRNA_PYTHON`、`VIVO_SGRNA_API_HOST`、`VIVO_SGRNA_API_PORT` 和 `VIVO_SGRNA_ENVIRONMENT` 可作为运行默认配置；`setup` 模式还支持 `VIVO_SGRNA_BOOTSTRAP_PYTHON`、`VIVO_SGRNA_CONDA` 和 `VIVO_SGRNA_CONDA_ENV`。
+
+首次使用管理后台时，在已配置的后端环境中创建管理员：
+
+```bash
+cd backend
+./.venv/bin/vivo-sgrna-admin create admin
+```
+
+Conda 环境使用 `conda run -n <环境名> vivo-sgrna-admin create admin`。命令会交互式要求输入并确认密码。
+
+查看管理员账户数量：
+
+```bash
+./.venv/bin/vivo-sgrna-admin status
+```
+
+### `build.sh`
+
+`build.sh` 构建后端和前端生产镜像，默认生成本地镜像；增加 `--push` 后将构建结果推送到指定仓库。
+
+```bash
+./scripts/build.sh --tag 2026.09.04
+```
+
+`--tag TAG` 设置镜像标签，默认值为 `latest`。
+
+```bash
+docker login registry.example.com
+./scripts/build.sh --registry registry.example.com/vivo --tag 2026.09.04 --push
+```
+
+`--registry REGISTRY` 设置仓库前缀；`--push` 在两个镜像构建成功后推送，执行前需完成 `docker login`。
+
+```bash
+./scripts/build.sh --backend-name team/sgrna-api --frontend-name team/sgrna-web --tag candidate
+```
+
+`--backend-name NAME` 和 `--frontend-name NAME` 覆盖默认镜像名称。
+
+```bash
+./scripts/build.sh --no-cache --tag candidate
+```
+
+`--no-cache` 禁用 Docker 构建缓存。`-h`/`--help` 显示完整帮助；`VIVO_SGRNA_IMAGE_TAG`、`VIVO_SGRNA_REGISTRY`、`VIVO_SGRNA_BACKEND_IMAGE_NAME` 和 `VIVO_SGRNA_FRONTEND_IMAGE_NAME` 可作为默认配置。
+
+## Docker 运行
+
+正式部署使用只引用固定镜像的 `deploy/compose.yml`：
+
+```bash
+cp -n .env.example .env
+# 配置镜像标签、运行时路径、任务访问令牌密钥和并发参数
+./scripts/build.sh --tag 2026.09.04
+docker compose -f deploy/compose.yml up -d
+```
+
+本地 Docker 联调使用包含源码挂载和热更新的 `deploy/compose.build.yml`：
+
+```bash
+docker compose -f deploy/compose.build.yml up --build
+```
+
+管理员账户需在 API migration 完成后显式创建：
+
+```bash
+docker compose -f deploy/compose.yml exec api \
+  vivo-sgrna-admin create admin
+```
+
+Compose 将 `reference-data/` 以只读卷挂载，将 SQLite 和任务产物写入 `runtime/`。Nginx、升级回退、备份恢复和安全要求见 [部署规范](docs/deployment.md)。
+
+## 邮件通知
+
+任务审阅页可以填写可选通知邮箱。任务完成、失败或取消后，Design Worker 会发送包含状态和任务访问链接的邮件；未填写邮箱的任务不发送邮件。
+
+SMTP 默认配置放在 `.env`，复制 `.env.example` 后按实际邮件服务修改：
+
+```bash
+VIVO_SGRNA_EMAIL_ENABLED=true
+VIVO_SGRNA_SMTP_HOST=smtp.example.org
+VIVO_SGRNA_SMTP_PORT=587
+VIVO_SGRNA_SMTP_USERNAME=notify@example.org
+VIVO_SGRNA_SMTP_PASSWORD=从密钥管理系统注入
+VIVO_SGRNA_SMTP_SENDER=notify@example.org
+VIVO_SGRNA_SMTP_USE_TLS=true
+VIVO_SGRNA_SMTP_USE_SSL=false
+VIVO_SGRNA_EMAIL_FRONTEND_BASE_URL=https://sgrna.example.org
+```
+
+邮箱配置属于部署配置，不在管理后台修改。修改 SMTP 账号、密码或其他参数后，需要重启 API 和 Design Worker 使配置同时生效。SMTP 密码只从项目根目录 `.env` 或部署环境的密钥管理系统读取，不会保存到 SQLite。通知由 Worker 内独立循环发送，失败自动退避重试；发送进程中断后回收过期发送租约。SMTP 为至少一次投递，极端断连情况下可能收到重复邮件。
+
+## 运行维护
+
+部署后检查 Python 依赖、数据库 migration 和参考资源：
+
+```bash
+./scripts/ops/verify_install.sh
+```
+
+备份 SQLite、任务产物和资源 manifest：
+
+备份与恢复均在维护窗口执行：先停止 API、Worker 和任务清理进程，保证数据库与任务文件处于同一静止状态。Docker 环境执行 `docker compose -f deploy/compose.yml stop api worker`；恢复完成后再启动服务。
+
+```bash
+./backend/.venv/bin/python scripts/ops/backup_runtime.py \
+  --runtime-dir runtime \
+  --reference-data-dir reference-data \
+  --output /backup/vivo-2026-09-04.tar.gz
+```
+
+从归档恢复到指定目录：
+
+```bash
+./backend/.venv/bin/python scripts/ops/restore_runtime.py /backup/vivo-2026-09-04.tar.gz \
+  --runtime-dir runtime-restore
+```
+
+`backup_runtime.py` 的 `--runtime-dir`、`--reference-data-dir` 和 `--output` 指定备份范围与文件；归档包含 `app.db`、`tasks/`、资源 manifest 和逐文件校验清单。输出文件放在 runtime 之外，每次使用新文件名。自定义数据库应位于所选 runtime 的 `app.db`，其他数据库布局需单独备份。
+
+`restore_runtime.py` 的第一个参数为归档文件，`--runtime-dir` 指定独立恢复目录。脚本先在同级临时目录校验文件清单、SHA-256 和 SQLite 完整性，再切换目录。
+
+```bash
+./backend/.venv/bin/python scripts/ops/restore_runtime.py /backup/vivo-2026-09-04.tar.gz \
+  --runtime-dir runtime --replace
+```
+
+`--replace` 替换已有 runtime，同时将旧目录保留为 `runtime.previous-<唯一编号>`，脚本输出其位置；确认恢复结果后由管理员处理旧副本。缺少校验清单的历史归档需要重新生成完整备份。备份不包含大型参考数据、`.env` 或任务密钥；恢复时应另外提供匹配的参考数据版本和原任务密钥。
+
+任务保留和清理使用后端 CLI：
+
+```bash
+cd backend
+./.venv/bin/vivo-sgrna-maintenance status
+./.venv/bin/vivo-sgrna-maintenance prune --dry-run
+```
+
+`status` 检查运行时数据库；`prune` 清理保留期外的终态任务，建议先使用 `--dry-run` 预览，再执行实际清理；`--retention-days DAYS` 可临时覆盖保留天数。Conda 环境使用 `conda run -n <环境名> vivo-sgrna-maintenance ...`。
+
+清理时再次核对任务状态，已重试的任务和其他任务仍引用的预检记录予以保留。数据库删除提交成功后才清理任务文件；数据库失败时文件保持不变。文件清理失败会以非零状态退出并输出残留目录，管理员核对这些目录后处理剩余文件。清理期间进程退出也可能留下未删除文件，现有命令仅处理任务记录对应的目录，不自动扫描删除其他文件。
+
+## 质量检查
+
+后端：
+
+```bash
+cd backend
+./.venv/bin/ruff check app tests
+./.venv/bin/ruff format --check app tests
+./.venv/bin/mypy app
+./.venv/bin/pytest
+```
+
+前端：
+
+```bash
+cd frontend
+pnpm typecheck && pnpm lint && pnpm test && pnpm build
+```
+
+根目录数据脚本测试：
+
+```bash
+backend/.venv/bin/pytest -q tests
+```
+
+## 文档
+
+- [总体架构](docs/architecture.md)：系统边界、目录结构和进程职责。
+- [前端架构](docs/frontend.md)：Vue 模块、路由、状态、组件和测试约定。
+- [后端架构](docs/backend.md)：FastAPI、SQLite、Worker、认证和管理后台。
+- [任务流程](docs/product/design-workflow.md)：任务提交、状态、结果和用户流程。
+- [算法规范](docs/algorithm.md)：算法 Profile、参考资源、流水线、产物和复现要求。
+- [部署规范](docs/deployment.md)：生产 Compose、Nginx、备份、升级、安全和故障演练。
+- [文档中心](docs/README.md)：规范文档和历史资料索引。

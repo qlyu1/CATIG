@@ -1,0 +1,36 @@
+:root {
+  --font-sans: Inter, ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-mono: "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+  --surface-canvas: #f4f7f3;
+  --surface-raised: #ffffff;
+  --text-strong: #13231c;
+  --text-muted: #53655c;
+  --text-soft: #7c8b83;
+  --accent: #167a55;
+  --accent-soft: #dcefe5;
+  --border-subtle: rgb(25 58 43 / 12%);
+  --border-strong: rgb(25 58 43 / 28%);
+  --shadow-large: 0 28px 70px rgb(24 61 44 / 12%);
+  --radius-control-small: 6px;
+  --radius-control: 8px;
+  --radius-card: 12px;
+  --radius-panel: 18px;
+  --font-size-page-title: clamp(1.65rem, 2.3vw, 2.25rem);
+  --font-size-section-title: clamp(1.8rem, 2.8vw, 2.5rem);
+  --font-size-hero-title: clamp(2.4rem, 4.1vw, 3.8rem);
+  --header-height: 4.5rem;
+  --page-width: 78rem;
+}
+
+html.dark {
+  --surface-canvas: #101613;
+  --surface-raised: #17201b;
+  --text-strong: #edf5f0;
+  --text-muted: #aebdb5;
+  --text-soft: #7f9188;
+  --accent: #62c99a;
+  --accent-soft: #193d2d;
+  --border-subtle: rgb(206 235 220 / 11%);
+  --border-strong: rgb(206 235 220 / 24%);
+  --shadow-large: 0 28px 70px rgb(0 0 0 / 28%);
+}

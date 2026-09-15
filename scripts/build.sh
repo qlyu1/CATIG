@@ -1,0 +1,131 @@
+#!/usr/bin/env bash
+set -Eeuo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+PROJECT_ROOT="$(cd "${SCRIPT_DIR}/.." && pwd)"
+
+TAG="${VIVO_SGRNA_IMAGE_TAG:-latest}"
+REGISTRY="${VIVO_SGRNA_REGISTRY:-}"
+BACKEND_NAME="${VIVO_SGRNA_BACKEND_IMAGE_NAME:-vivo-sgrna-backend}"
+FRONTEND_NAME="${VIVO_SGRNA_FRONTEND_IMAGE_NAME:-vivo-sgrna-frontend}"
+PUSH=0
+NO_CACHE=0
+
+usage() {
+  printf '%s\n' \
+    "Usage: ./scripts/build.sh [options]" \
+    "" \
+    "Build the backend and frontend production images." \
+    "By default images are built locally and are not pushed." \
+    "" \
+    "Options:" \
+    "  --push                 Push both images after a successful build." \
+    "  --tag TAG              Image tag (default: ${TAG})." \
+    "  --registry REGISTRY    Registry prefix, e.g. ghcr.io/org." \
+    "  --backend-name NAME    Backend repository name (default: ${BACKEND_NAME})." \
+    "  --frontend-name NAME   Frontend repository name (default: ${FRONTEND_NAME})." \
+    "  --no-cache             Disable Docker build cache." \
+    "  -h, --help             Show this help."
+}
+
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --push)
+      PUSH=1
+      ;;
+    --tag)
+      [[ $# -ge 2 ]] || { printf '%s\n' "--tag requires a value" >&2; exit 2; }
+      TAG="$2"
+      shift
+      ;;
+    --registry)
+      [[ $# -ge 2 ]] || { printf '%s\n' "--registry requires a value" >&2; exit 2; }
+      REGISTRY="${2%/}"
+      shift
+      ;;
+    --backend-name)
+      [[ $# -ge 2 ]] || { printf '%s\n' "--backend-name requires a value" >&2; exit 2; }
+      BACKEND_NAME="$2"
+      shift
+      ;;
+    --frontend-name)
+      [[ $# -ge 2 ]] || { printf '%s\n' "--frontend-name requires a value" >&2; exit 2; }
+      FRONTEND_NAME="$2"
+      shift
+      ;;
+    --no-cache)
+      NO_CACHE=1
+      ;;
+    -h|--help)
+      usage
+      exit 0
+      ;;
+    *)
+      printf 'Unknown argument: %s\n\n' "$1" >&2
+      usage >&2
+      exit 2
+      ;;
+  esac
+  shift
+done
+
+if ! command -v docker >/dev/null 2>&1; then
+  printf '%s\n' "docker was not found in PATH." >&2
+  exit 1
+fi
+if [[ ! "${TAG}" =~ ^[A-Za-z0-9][A-Za-z0-9_.-]{0,127}$ ]]; then
+  printf '%s\n' "Invalid image tag: ${TAG}" >&2
+  exit 2
+fi
+if [[ ! "${BACKEND_NAME}" =~ ^[a-z0-9][a-z0-9._/-]*$ || ! "${FRONTEND_NAME}" =~ ^[a-z0-9][a-z0-9._/-]*$ ]]; then
+  printf '%s\n' "Image names must use lowercase registry/repository characters." >&2
+  exit 2
+fi
+
+image_ref() {
+  local name="$1"
+  if [[ -n "${REGISTRY}" ]]; then
+    printf '%s/%s:%s\n' "${REGISTRY}" "${name}" "${TAG}"
+  else
+    printf '%s:%s\n' "${name}" "${TAG}"
+  fi
+}
+
+BACKEND_IMAGE="$(image_ref "${BACKEND_NAME}")"
+FRONTEND_IMAGE="$(image_ref "${FRONTEND_NAME}")"
+
+build_image() {
+  local image="$1"
+  local dockerfile="$2"
+  local -a command=(docker build)
+  if [[ "${NO_CACHE}" == "1" ]]; then
+    command+=(--no-cache)
+  fi
+  command+=(-f "${dockerfile}" -t "${image}" .)
+  "${command[@]}"
+}
+
+cd "${PROJECT_ROOT}"
+printf 'Building %s\n' "${BACKEND_IMAGE}"
+build_image "${BACKEND_IMAGE}" deploy/backend.Dockerfile
+printf 'Building %s\n' "${FRONTEND_IMAGE}"
+build_image "${FRONTEND_IMAGE}" deploy/frontend.Dockerfile
+
+if [[ "${PUSH}" == "1" ]]; then
+  printf 'Pushing %s\n' "${BACKEND_IMAGE}"
+  docker push "${BACKEND_IMAGE}"
+  printf 'Pushing %s\n' "${FRONTEND_IMAGE}"
+  docker push "${FRONTEND_IMAGE}"
+else
+  printf '%s\n' "Images were built locally; no push was requested."
+fi
+
+printf '%s\n' "Image references:"
+if [[ -n "${REGISTRY}" ]]; then
+  printf '  VIVO_SGRNA_BACKEND_IMAGE=%s/%s\n' "${REGISTRY}" "${BACKEND_NAME}"
+  printf '  VIVO_SGRNA_FRONTEND_IMAGE=%s/%s\n' "${REGISTRY}" "${FRONTEND_NAME}"
+else
+  printf '  VIVO_SGRNA_BACKEND_IMAGE=%s\n' "${BACKEND_NAME}"
+  printf '  VIVO_SGRNA_FRONTEND_IMAGE=%s\n' "${FRONTEND_NAME}"
+fi
+printf '  VIVO_SGRNA_IMAGE_TAG=%s\n' "${TAG}"

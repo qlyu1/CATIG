@@ -1,0 +1,6371 @@
+{
+  "components": {
+    "schemas": {
+      "AdminAlgorithmSummary": {
+        "additionalProperties": false,
+        "properties": {
+          "enabled": {
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "is_default": {
+            "title": "Is Default",
+            "type": "boolean"
+          },
+          "modes": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Modes",
+            "type": "array"
+          },
+          "version": {
+            "title": "Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "version",
+          "enabled",
+          "is_default",
+          "modes"
+        ],
+        "title": "AdminAlgorithmSummary",
+        "type": "object"
+      },
+      "AdminDashboardResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "active_tasks": {
+            "minimum": 0.0,
+            "title": "Active Tasks",
+            "type": "integer"
+          },
+          "database_status": {
+            "const": "ready",
+            "title": "Database Status",
+            "type": "string"
+          },
+          "failed_last_24_hours": {
+            "minimum": 0.0,
+            "title": "Failed Last 24 Hours",
+            "type": "integer"
+          },
+          "queued_tasks": {
+            "minimum": 0.0,
+            "title": "Queued Tasks",
+            "type": "integer"
+          },
+          "reference_release_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reference Release Id"
+          },
+          "reference_status": {
+            "enum": [
+              "ready",
+              "unavailable"
+            ],
+            "title": "Reference Status",
+            "type": "string"
+          },
+          "runtime_disk_free_bytes": {
+            "minimum": 0.0,
+            "title": "Runtime Disk Free Bytes",
+            "type": "integer"
+          },
+          "task_counts": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Task Counts",
+            "type": "object"
+          }
+        },
+        "required": [
+          "task_counts",
+          "active_tasks",
+          "queued_tasks",
+          "failed_last_24_hours",
+          "database_status",
+          "reference_status",
+          "reference_release_id",
+          "runtime_disk_free_bytes"
+        ],
+        "title": "AdminDashboardResponse",
+        "type": "object"
+      },
+      "AdminIdentity": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "is_active": {
+            "title": "Is Active",
+            "type": "boolean"
+          },
+          "last_login_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Login At"
+          },
+          "username": {
+            "title": "Username",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "username",
+          "is_active",
+          "last_login_at"
+        ],
+        "title": "AdminIdentity",
+        "type": "object"
+      },
+      "AdminLoginRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "password": {
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Password",
+            "type": "string"
+          },
+          "username": {
+            "maxLength": 64,
+            "minLength": 3,
+            "title": "Username",
+            "type": "string"
+          }
+        },
+        "required": [
+          "username",
+          "password"
+        ],
+        "title": "AdminLoginRequest",
+        "type": "object"
+      },
+      "AdminResourceSummary": {
+        "additionalProperties": false,
+        "properties": {
+          "errors": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Errors",
+            "type": "array"
+          },
+          "ready": {
+            "title": "Ready",
+            "type": "boolean"
+          },
+          "release_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Release Id"
+          }
+        },
+        "required": [
+          "release_id",
+          "ready",
+          "errors"
+        ],
+        "title": "AdminResourceSummary",
+        "type": "object"
+      },
+      "AdminSessionResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "expires_at": {
+            "format": "date-time",
+            "title": "Expires At",
+            "type": "string"
+          },
+          "user": {
+            "$ref": "#/components/schemas/AdminIdentity"
+          }
+        },
+        "required": [
+          "user",
+          "expires_at"
+        ],
+        "title": "AdminSessionResponse",
+        "type": "object"
+      },
+      "AdminTaskDetailResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "artifacts": {
+            "items": {
+              "$ref": "#/components/schemas/TaskArtifactSummary"
+            },
+            "title": "Artifacts",
+            "type": "array"
+          },
+          "error_message": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error Message"
+          },
+          "specification": {
+            "additionalProperties": true,
+            "title": "Specification",
+            "type": "object"
+          },
+          "task": {
+            "$ref": "#/components/schemas/AdminTaskSummary"
+          }
+        },
+        "required": [
+          "task",
+          "specification",
+          "artifacts",
+          "error_message"
+        ],
+        "title": "AdminTaskDetailResponse",
+        "type": "object"
+      },
+      "AdminTaskListResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/AdminTaskSummary"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "page": {
+            "minimum": 1.0,
+            "title": "Page",
+            "type": "integer"
+          },
+          "page_size": {
+            "minimum": 1.0,
+            "title": "Page Size",
+            "type": "integer"
+          },
+          "total": {
+            "minimum": 0.0,
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "page",
+          "page_size",
+          "total"
+        ],
+        "title": "AdminTaskListResponse",
+        "type": "object"
+      },
+      "AdminTaskSummary": {
+        "additionalProperties": false,
+        "properties": {
+          "algorithm_profile_id": {
+            "title": "Algorithm Profile Id",
+            "type": "string"
+          },
+          "algorithm_profile_version": {
+            "title": "Algorithm Profile Version",
+            "type": "string"
+          },
+          "assembly": {
+            "title": "Assembly",
+            "type": "string"
+          },
+          "attempt": {
+            "minimum": 0.0,
+            "title": "Attempt",
+            "type": "integer"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "diagnostic_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Diagnostic Id"
+          },
+          "error_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error Code"
+          },
+          "error_message": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error Message"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "mode": {
+            "$ref": "#/components/schemas/CrisprMode"
+          },
+          "progress": {
+            "description": "Internal stage position, not a work-completion or time estimate.",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Progress",
+            "type": "number"
+          },
+          "progress_details": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ProgressDetails"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "project_name": {
+            "title": "Project Name",
+            "type": "string"
+          },
+          "reference_release_id": {
+            "title": "Reference Release Id",
+            "type": "string"
+          },
+          "skipped_target_count": {
+            "default": 0,
+            "minimum": 0.0,
+            "title": "Skipped Target Count",
+            "type": "integer"
+          },
+          "species": {
+            "$ref": "#/components/schemas/Species"
+          },
+          "stage": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TaskStage"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "status": {
+            "$ref": "#/components/schemas/TaskStatus"
+          },
+          "target_count": {
+            "minimum": 1.0,
+            "title": "Target Count",
+            "type": "integer"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "stage",
+          "progress",
+          "project_name",
+          "species",
+          "assembly",
+          "mode",
+          "target_count",
+          "algorithm_profile_id",
+          "algorithm_profile_version",
+          "reference_release_id",
+          "error_code",
+          "diagnostic_id",
+          "created_at",
+          "updated_at",
+          "attempt"
+        ],
+        "title": "AdminTaskSummary",
+        "type": "object"
+      },
+      "AdministratorListResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/AdminIdentity"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "AdministratorListResponse",
+        "type": "object"
+      },
+      "AlgorithmProfileCapability": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "is_default": {
+            "title": "Is Default",
+            "type": "boolean"
+          },
+          "modes": {
+            "items": {
+              "$ref": "#/components/schemas/CrisprMode"
+            },
+            "title": "Modes",
+            "type": "array"
+          },
+          "version": {
+            "title": "Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "version",
+          "is_default",
+          "modes"
+        ],
+        "title": "AlgorithmProfileCapability",
+        "type": "object"
+      },
+      "AlgorithmProfileReference": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "default": "vivo-sgrna-v2",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$",
+            "title": "Id",
+            "type": "string"
+          },
+          "version": {
+            "default": "0.6.1",
+            "pattern": "^(0|[1-9]\\d*)\\.(0|[1-9]\\d*)\\.(0|[1-9]\\d*)$",
+            "title": "Version",
+            "type": "string"
+          }
+        },
+        "title": "AlgorithmProfileReference",
+        "type": "object"
+      },
+      "Assembly": {
+        "enum": [
+          "hg38",
+          "mm10"
+        ],
+        "title": "Assembly",
+        "type": "string"
+      },
+      "AuditLogItem": {
+        "additionalProperties": false,
+        "properties": {
+          "action": {
+            "title": "Action",
+            "type": "string"
+          },
+          "actor_username": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Actor Username"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "details": {
+            "additionalProperties": true,
+            "title": "Details",
+            "type": "object"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "request_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Request Id"
+          },
+          "target_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target Id"
+          },
+          "target_type": {
+            "title": "Target Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "action",
+          "target_type",
+          "target_id",
+          "actor_username",
+          "request_id",
+          "details",
+          "created_at"
+        ],
+        "title": "AuditLogItem",
+        "type": "object"
+      },
+      "AuditLogListResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/AuditLogItem"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "page": {
+            "minimum": 1.0,
+            "title": "Page",
+            "type": "integer"
+          },
+          "page_size": {
+            "minimum": 1.0,
+            "title": "Page Size",
+            "type": "integer"
+          },
+          "total": {
+            "minimum": 0.0,
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "page",
+          "page_size",
+          "total"
+        ],
+        "title": "AuditLogListResponse",
+        "type": "object"
+      },
+      "CapabilitiesResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "algorithm_profiles": {
+            "items": {
+              "$ref": "#/components/schemas/AlgorithmProfileCapability"
+            },
+            "title": "Algorithm Profiles",
+            "type": "array"
+          },
+          "api_version": {
+            "const": "1",
+            "default": "1",
+            "title": "Api Version",
+            "type": "string"
+          },
+          "design_modes": {
+            "items": {
+              "$ref": "#/components/schemas/DesignModeCapability"
+            },
+            "title": "Design Modes",
+            "type": "array"
+          },
+          "limits": {
+            "$ref": "#/components/schemas/CapabilityLimits"
+          },
+          "organisms": {
+            "items": {
+              "$ref": "#/components/schemas/OrganismCapability"
+            },
+            "title": "Organisms",
+            "type": "array"
+          },
+          "reference_release_id": {
+            "title": "Reference Release Id",
+            "type": "string"
+          },
+          "specification_schema_version": {
+            "const": "1.0",
+            "default": "1.0",
+            "title": "Specification Schema Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "reference_release_id",
+          "design_modes",
+          "organisms",
+          "algorithm_profiles",
+          "limits"
+        ],
+        "title": "CapabilitiesResponse",
+        "type": "object"
+      },
+      "CapabilityLimits": {
+        "additionalProperties": false,
+        "properties": {
+          "max_guides_per_gene": {
+            "title": "Max Guides Per Gene",
+            "type": "integer"
+          },
+          "max_targets": {
+            "anyOf": [
+              {
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null means no fixed target-count limit",
+            "title": "Max Targets"
+          }
+        },
+        "required": [
+          "max_guides_per_gene"
+        ],
+        "title": "CapabilityLimits",
+        "type": "object"
+      },
+      "CdsEvidenceResult": {
+        "additionalProperties": false,
+        "properties": {
+          "annotated_transcript_count": {
+            "minimum": 0.0,
+            "title": "Annotated Transcript Count",
+            "type": "integer"
+          },
+          "coding_transcript_count": {
+            "minimum": 0.0,
+            "title": "Coding Transcript Count",
+            "type": "integer"
+          },
+          "kind": {
+            "const": "cds",
+            "default": "cds",
+            "title": "Kind",
+            "type": "string"
+          },
+          "selected_transcripts": {
+            "items": {
+              "$ref": "#/components/schemas/CodingTranscriptResult"
+            },
+            "title": "Selected Transcripts",
+            "type": "array"
+          },
+          "selection_method": {
+            "enum": [
+              "all_coding_transcripts",
+              "longest_cds_fallback"
+            ],
+            "title": "Selection Method",
+            "type": "string"
+          },
+          "transcript_policy": {
+            "enum": [
+              "canonical_preferred",
+              "all_coding_transcripts"
+            ],
+            "title": "Transcript Policy",
+            "type": "string"
+          }
+        },
+        "required": [
+          "transcript_policy",
+          "selection_method",
+          "annotated_transcript_count",
+          "coding_transcript_count",
+          "selected_transcripts"
+        ],
+        "title": "CdsEvidenceResult",
+        "type": "object"
+      },
+      "CdsGuideContextResult": {
+        "additionalProperties": false,
+        "properties": {
+          "cds_region": {
+            "enum": [
+              "early",
+              "middle",
+              "late"
+            ],
+            "title": "Cds Region",
+            "type": "string"
+          },
+          "kind": {
+            "const": "cds",
+            "default": "cds",
+            "title": "Kind",
+            "type": "string"
+          },
+          "last_exon_fraction": {
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Last Exon Fraction",
+            "type": "number"
+          },
+          "position_score": {
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Position Score",
+            "type": "number"
+          },
+          "relative_cds_position": {
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Relative Cds Position",
+            "type": "number"
+          },
+          "transcript_coverage_fraction": {
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Transcript Coverage Fraction",
+            "type": "number"
+          },
+          "transcript_ids": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Transcript Ids",
+            "type": "array"
+          }
+        },
+        "required": [
+          "transcript_ids",
+          "transcript_coverage_fraction",
+          "relative_cds_position",
+          "cds_region",
+          "last_exon_fraction",
+          "position_score"
+        ],
+        "title": "CdsGuideContextResult",
+        "type": "object"
+      },
+      "CodingTranscriptResult": {
+        "additionalProperties": false,
+        "properties": {
+          "cds_length": {
+            "exclusiveMinimum": 0.0,
+            "title": "Cds Length",
+            "type": "integer"
+          },
+          "cds_segment_count": {
+            "exclusiveMinimum": 0.0,
+            "title": "Cds Segment Count",
+            "type": "integer"
+          },
+          "contig": {
+            "title": "Contig",
+            "type": "string"
+          },
+          "strand": {
+            "enum": [
+              "+",
+              "-"
+            ],
+            "title": "Strand",
+            "type": "string"
+          },
+          "transcript_id": {
+            "title": "Transcript Id",
+            "type": "string"
+          },
+          "transcript_type": {
+            "const": "protein_coding",
+            "default": "protein_coding",
+            "title": "Transcript Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "transcript_id",
+          "contig",
+          "strand",
+          "cds_length",
+          "cds_segment_count"
+        ],
+        "title": "CodingTranscriptResult",
+        "type": "object"
+      },
+      "CrisprMode": {
+        "enum": [
+          "CRISPRi",
+          "CRISPRa",
+          "CRISPR-KO"
+        ],
+        "title": "CrisprMode",
+        "type": "string"
+      },
+      "DesignModeCapability": {
+        "additionalProperties": false,
+        "description": "Public, read-only description of one selectable design mode.",
+        "properties": {
+          "components": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Components",
+            "type": "object"
+          },
+          "description": {
+            "title": "Description",
+            "type": "string"
+          },
+          "id": {
+            "$ref": "#/components/schemas/CrisprMode"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "parameter_keys": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Parameter Keys",
+            "type": "array"
+          },
+          "requires_expression_context": {
+            "title": "Requires Expression Context",
+            "type": "boolean"
+          },
+          "strategy_kind": {
+            "enum": [
+              "regulatory",
+              "knockout"
+            ],
+            "title": "Strategy Kind",
+            "type": "string"
+          },
+          "supported_nucleases": {
+            "items": {
+              "$ref": "#/components/schemas/Nuclease"
+            },
+            "title": "Supported Nucleases",
+            "type": "array"
+          },
+          "target_evidence_kind": {
+            "enum": [
+              "tss",
+              "cds"
+            ],
+            "title": "Target Evidence Kind",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "label",
+          "description",
+          "strategy_kind",
+          "target_evidence_kind",
+          "requires_expression_context",
+          "supported_nucleases",
+          "parameter_keys",
+          "components"
+        ],
+        "title": "DesignModeCapability",
+        "type": "object"
+      },
+      "DesignPreflightRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "experiment": {
+            "$ref": "#/components/schemas/Experiment"
+          },
+          "organism": {
+            "$ref": "#/components/schemas/Organism"
+          },
+          "skipped_targets": {
+            "items": {
+              "$ref": "#/components/schemas/SkippedTarget"
+            },
+            "title": "Skipped Targets",
+            "type": "array"
+          },
+          "strategy": {
+            "discriminator": {
+              "mapping": {
+                "knockout": "#/components/schemas/KnockoutStrategy",
+                "regulatory": "#/components/schemas/RegulatoryStrategy"
+              },
+              "propertyName": "kind"
+            },
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/RegulatoryStrategy"
+              },
+              {
+                "$ref": "#/components/schemas/KnockoutStrategy"
+              }
+            ],
+            "title": "Strategy"
+          },
+          "targets": {
+            "items": {
+              "$ref": "#/components/schemas/ResolvedTarget"
+            },
+            "minItems": 1,
+            "title": "Targets",
+            "type": "array"
+          }
+        },
+        "required": [
+          "organism",
+          "experiment",
+          "targets",
+          "strategy"
+        ],
+        "title": "DesignPreflightRequest",
+        "type": "object"
+      },
+      "DesignPreflightResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "blocker_count": {
+            "minimum": 0.0,
+            "title": "Blocker Count",
+            "type": "integer"
+          },
+          "findings": {
+            "items": {
+              "$ref": "#/components/schemas/PreflightFinding"
+            },
+            "title": "Findings",
+            "type": "array"
+          },
+          "preflight": {
+            "$ref": "#/components/schemas/PreflightReference"
+          },
+          "required_warning_codes": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Required Warning Codes",
+            "type": "array"
+          },
+          "skipped_targets": {
+            "items": {
+              "$ref": "#/components/schemas/SkippedTarget"
+            },
+            "title": "Skipped Targets",
+            "type": "array"
+          },
+          "targets": {
+            "items": {
+              "$ref": "#/components/schemas/PreflightTargetSummary"
+            },
+            "title": "Targets",
+            "type": "array"
+          }
+        },
+        "required": [
+          "preflight",
+          "blocker_count",
+          "required_warning_codes",
+          "findings",
+          "targets"
+        ],
+        "title": "DesignPreflightResponse",
+        "type": "object"
+      },
+      "DesignResultDocument": {
+        "additionalProperties": false,
+        "properties": {
+          "algorithm_profile_id": {
+            "title": "Algorithm Profile Id",
+            "type": "string"
+          },
+          "algorithm_profile_version": {
+            "title": "Algorithm Profile Version",
+            "type": "string"
+          },
+          "components": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Components",
+            "type": "object"
+          },
+          "genes": {
+            "items": {
+              "$ref": "#/components/schemas/GeneDesignResult"
+            },
+            "title": "Genes",
+            "type": "array"
+          },
+          "limitations": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Limitations",
+            "type": "array"
+          },
+          "off_target": {
+            "$ref": "#/components/schemas/OffTargetRunResult"
+          },
+          "reference_release_id": {
+            "title": "Reference Release Id",
+            "type": "string"
+          },
+          "schema_version": {
+            "const": "1.3",
+            "default": "1.3",
+            "title": "Schema Version",
+            "type": "string"
+          },
+          "scientific_status": {
+            "enum": [
+              "complete",
+              "partial",
+              "failed"
+            ],
+            "title": "Scientific Status",
+            "type": "string"
+          },
+          "skipped_targets": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/SkippedTarget"
+            },
+            "title": "Skipped Targets",
+            "type": "array"
+          },
+          "summary": {
+            "$ref": "#/components/schemas/DesignResultSummary"
+          },
+          "task_id": {
+            "title": "Task Id",
+            "type": "string"
+          },
+          "tss_selection_policy": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tss Selection Policy"
+          }
+        },
+        "required": [
+          "task_id",
+          "scientific_status",
+          "algorithm_profile_id",
+          "algorithm_profile_version",
+          "reference_release_id",
+          "summary",
+          "off_target",
+          "limitations",
+          "genes"
+        ],
+        "title": "DesignResultDocument",
+        "type": "object"
+      },
+      "DesignResultSummary": {
+        "additionalProperties": false,
+        "properties": {
+          "candidate_count": {
+            "minimum": 0.0,
+            "title": "Candidate Count",
+            "type": "integer"
+          },
+          "coverage_fraction": {
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Coverage Fraction",
+            "type": "number"
+          },
+          "designed_target_count": {
+            "minimum": 0.0,
+            "title": "Designed Target Count",
+            "type": "integer"
+          },
+          "failed_target_count": {
+            "minimum": 0.0,
+            "title": "Failed Target Count",
+            "type": "integer"
+          },
+          "partial_target_count": {
+            "minimum": 0.0,
+            "title": "Partial Target Count",
+            "type": "integer"
+          },
+          "qc_status": {
+            "enum": [
+              "pass_with_limitations",
+              "review",
+              "fail"
+            ],
+            "title": "Qc Status",
+            "type": "string"
+          },
+          "selected_guide_count": {
+            "minimum": 0.0,
+            "title": "Selected Guide Count",
+            "type": "integer"
+          },
+          "shortlist_count": {
+            "minimum": 0.0,
+            "title": "Shortlist Count",
+            "type": "integer"
+          },
+          "target_count": {
+            "minimum": 1.0,
+            "title": "Target Count",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "target_count",
+          "designed_target_count",
+          "partial_target_count",
+          "failed_target_count",
+          "candidate_count",
+          "shortlist_count",
+          "selected_guide_count",
+          "coverage_fraction",
+          "qc_status"
+        ],
+        "title": "DesignResultSummary",
+        "type": "object"
+      },
+      "DesignSpecification": {
+        "additionalProperties": false,
+        "properties": {
+          "acknowledged_warnings": {
+            "items": {
+              "pattern": "^[A-Z][A-Z0-9_]{2,63}$",
+              "type": "string"
+            },
+            "maxItems": 100,
+            "title": "Acknowledged Warnings",
+            "type": "array"
+          },
+          "experiment": {
+            "$ref": "#/components/schemas/Experiment"
+          },
+          "notification_email": {
+            "anyOf": [
+              {
+                "maxLength": 320,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notification Email"
+          },
+          "organism": {
+            "$ref": "#/components/schemas/Organism"
+          },
+          "preflight": {
+            "$ref": "#/components/schemas/PreflightReference"
+          },
+          "project": {
+            "$ref": "#/components/schemas/ProjectMetadata"
+          },
+          "schema_version": {
+            "const": "1.0",
+            "default": "1.0",
+            "title": "Schema Version",
+            "type": "string"
+          },
+          "skipped_targets": {
+            "items": {
+              "$ref": "#/components/schemas/SkippedTarget"
+            },
+            "title": "Skipped Targets",
+            "type": "array"
+          },
+          "strategy": {
+            "discriminator": {
+              "mapping": {
+                "knockout": "#/components/schemas/KnockoutStrategy",
+                "regulatory": "#/components/schemas/RegulatoryStrategy"
+              },
+              "propertyName": "kind"
+            },
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/RegulatoryStrategy"
+              },
+              {
+                "$ref": "#/components/schemas/KnockoutStrategy"
+              }
+            ],
+            "title": "Strategy"
+          },
+          "targets": {
+            "items": {
+              "$ref": "#/components/schemas/ResolvedTarget"
+            },
+            "minItems": 1,
+            "title": "Targets",
+            "type": "array"
+          }
+        },
+        "required": [
+          "organism",
+          "experiment",
+          "targets",
+          "strategy",
+          "project",
+          "preflight"
+        ],
+        "title": "DesignSpecification",
+        "type": "object"
+      },
+      "DesignTaskAcceptedResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "reused": {
+            "title": "Reused",
+            "type": "boolean"
+          },
+          "task": {
+            "$ref": "#/components/schemas/DesignTaskSnapshot"
+          },
+          "task_access_token": {
+            "title": "Task Access Token",
+            "type": "string"
+          }
+        },
+        "required": [
+          "task",
+          "task_access_token",
+          "reused"
+        ],
+        "title": "DesignTaskAcceptedResponse",
+        "type": "object"
+      },
+      "DesignTaskSnapshot": {
+        "additionalProperties": false,
+        "properties": {
+          "algorithm_profile_id": {
+            "title": "Algorithm Profile Id",
+            "type": "string"
+          },
+          "algorithm_profile_version": {
+            "title": "Algorithm Profile Version",
+            "type": "string"
+          },
+          "assembly": {
+            "title": "Assembly",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "diagnostic_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Diagnostic Id"
+          },
+          "error_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error Code"
+          },
+          "error_message": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error Message"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "mode": {
+            "$ref": "#/components/schemas/CrisprMode"
+          },
+          "progress": {
+            "description": "Internal stage position, not a work-completion or time estimate.",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Progress",
+            "type": "number"
+          },
+          "progress_details": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ProgressDetails"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "project_name": {
+            "title": "Project Name",
+            "type": "string"
+          },
+          "reference_release_id": {
+            "title": "Reference Release Id",
+            "type": "string"
+          },
+          "skipped_target_count": {
+            "default": 0,
+            "minimum": 0.0,
+            "title": "Skipped Target Count",
+            "type": "integer"
+          },
+          "species": {
+            "$ref": "#/components/schemas/Species"
+          },
+          "stage": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TaskStage"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "status": {
+            "$ref": "#/components/schemas/TaskStatus"
+          },
+          "target_count": {
+            "minimum": 1.0,
+            "title": "Target Count",
+            "type": "integer"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "stage",
+          "progress",
+          "project_name",
+          "species",
+          "assembly",
+          "mode",
+          "target_count",
+          "algorithm_profile_id",
+          "algorithm_profile_version",
+          "reference_release_id",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "DesignTaskSnapshot",
+        "type": "object"
+      },
+      "Experiment": {
+        "additionalProperties": false,
+        "properties": {
+          "algorithm_profile": {
+            "$ref": "#/components/schemas/AlgorithmProfileReference"
+          },
+          "guides_per_gene": {
+            "default": 6,
+            "maximum": 20.0,
+            "minimum": 1.0,
+            "title": "Guides Per Gene",
+            "type": "integer"
+          },
+          "mode": {
+            "$ref": "#/components/schemas/CrisprMode"
+          },
+          "nuclease": {
+            "const": "SpCas9",
+            "default": "SpCas9",
+            "title": "Nuclease",
+            "type": "string"
+          },
+          "pam": {
+            "const": "NGG",
+            "default": "NGG",
+            "title": "Pam",
+            "type": "string"
+          }
+        },
+        "required": [
+          "mode"
+        ],
+        "title": "Experiment",
+        "type": "object"
+      },
+      "ExpressionContext": {
+        "additionalProperties": false,
+        "properties": {
+          "group": {
+            "$ref": "#/components/schemas/ExpressionContextGroup"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "replicate_count": {
+            "minimum": 1.0,
+            "title": "Replicate Count",
+            "type": "integer"
+          },
+          "sample_ids": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Sample Ids",
+            "type": "array"
+          },
+          "species": {
+            "$ref": "#/components/schemas/Species"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "species",
+          "replicate_count",
+          "group"
+        ],
+        "title": "ExpressionContext",
+        "type": "object"
+      },
+      "ExpressionContextGroup": {
+        "enum": [
+          "tissue",
+          "primary_cell",
+          "cell_line",
+          "other"
+        ],
+        "title": "ExpressionContextGroup",
+        "type": "string"
+      },
+      "ExpressionContextSearchResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ExpressionContext"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "ExpressionContextSearchResponse",
+        "type": "object"
+      },
+      "ExpressionDataSource": {
+        "enum": [
+          "FANTOM5",
+          "custom"
+        ],
+        "title": "ExpressionDataSource",
+        "type": "string"
+      },
+      "FantomConflictExample": {
+        "properties": {
+          "assembly": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Assembly"
+          },
+          "chrom": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Chrom"
+          },
+          "genes": {
+            "items": {
+              "$ref": "#/components/schemas/FantomConflictGene"
+            },
+            "title": "Genes",
+            "type": "array"
+          },
+          "peak_id": {
+            "title": "Peak Id",
+            "type": "string"
+          },
+          "position_0based": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Position 0Based"
+          },
+          "strand": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Strand"
+          },
+          "total_genes": {
+            "title": "Total Genes",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "peak_id",
+          "assembly",
+          "chrom",
+          "position_0based",
+          "strand",
+          "genes",
+          "total_genes"
+        ],
+        "title": "FantomConflictExample",
+        "type": "object"
+      },
+      "FantomConflictGene": {
+        "properties": {
+          "chrom": {
+            "title": "Chrom",
+            "type": "string"
+          },
+          "gene_id": {
+            "title": "Gene Id",
+            "type": "string"
+          },
+          "gene_symbol": {
+            "title": "Gene Symbol",
+            "type": "string"
+          },
+          "matched_by": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Matched By",
+            "type": "array"
+          },
+          "strand": {
+            "title": "Strand",
+            "type": "string"
+          }
+        },
+        "required": [
+          "gene_id",
+          "gene_symbol",
+          "chrom",
+          "strand",
+          "matched_by"
+        ],
+        "title": "FantomConflictGene",
+        "type": "object"
+      },
+      "FantomIdentityConflict": {
+        "properties": {
+          "examples": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/FantomConflictExample"
+            },
+            "title": "Examples",
+            "type": "array"
+          },
+          "peak_count": {
+            "title": "Peak Count",
+            "type": "integer"
+          },
+          "reason": {
+            "enum": [
+              "multiple_genes",
+              "chromosome_mismatch",
+              "strand_mismatch",
+              "unresolved"
+            ],
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "reason",
+          "peak_count"
+        ],
+        "title": "FantomIdentityConflict",
+        "type": "object"
+      },
+      "GeneDesignResult": {
+        "additionalProperties": false,
+        "properties": {
+          "candidate_count": {
+            "minimum": 0.0,
+            "title": "Candidate Count",
+            "type": "integer"
+          },
+          "eligible_candidate_count": {
+            "minimum": 0.0,
+            "title": "Eligible Candidate Count",
+            "type": "integer"
+          },
+          "failure_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Failure Code"
+          },
+          "gene_id": {
+            "title": "Gene Id",
+            "type": "string"
+          },
+          "gene_symbol": {
+            "title": "Gene Symbol",
+            "type": "string"
+          },
+          "guides": {
+            "items": {
+              "$ref": "#/components/schemas/GuideResult"
+            },
+            "title": "Guides",
+            "type": "array"
+          },
+          "selected_guide_count": {
+            "minimum": 0.0,
+            "title": "Selected Guide Count",
+            "type": "integer"
+          },
+          "shortlist_count": {
+            "minimum": 0.0,
+            "title": "Shortlist Count",
+            "type": "integer"
+          },
+          "status": {
+            "enum": [
+              "designed",
+              "partial",
+              "failed"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "target_evidence": {
+            "discriminator": {
+              "mapping": {
+                "cds": "#/components/schemas/CdsEvidenceResult",
+                "tss": "#/components/schemas/TssEvidenceResult"
+              },
+              "propertyName": "kind"
+            },
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/TssEvidenceResult"
+              },
+              {
+                "$ref": "#/components/schemas/CdsEvidenceResult"
+              }
+            ],
+            "title": "Target Evidence"
+          }
+        },
+        "required": [
+          "gene_id",
+          "gene_symbol",
+          "status",
+          "failure_code",
+          "candidate_count",
+          "eligible_candidate_count",
+          "shortlist_count",
+          "selected_guide_count",
+          "target_evidence",
+          "guides"
+        ],
+        "title": "GeneDesignResult",
+        "type": "object"
+      },
+      "GeneIdentifyEvent": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Code"
+          },
+          "completed": {
+            "default": 0,
+            "minimum": 0.0,
+            "title": "Completed",
+            "type": "integer"
+          },
+          "items": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/GeneResolveItem"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Items"
+          },
+          "phase": {
+            "default": "local",
+            "enum": [
+              "local",
+              "protein"
+            ],
+            "title": "Phase",
+            "type": "string"
+          },
+          "total": {
+            "minimum": 0.0,
+            "title": "Total",
+            "type": "integer"
+          },
+          "type": {
+            "enum": [
+              "inputs",
+              "results",
+              "progress",
+              "complete",
+              "error"
+            ],
+            "title": "Type",
+            "type": "string"
+          },
+          "updates": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/GeneIdentifyUpdate"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updates"
+          }
+        },
+        "required": [
+          "type",
+          "total"
+        ],
+        "title": "GeneIdentifyEvent",
+        "type": "object"
+      },
+      "GeneIdentifyUpdate": {
+        "additionalProperties": false,
+        "properties": {
+          "index": {
+            "minimum": 0.0,
+            "title": "Index",
+            "type": "integer"
+          },
+          "result": {
+            "$ref": "#/components/schemas/GeneResolution"
+          }
+        },
+        "required": [
+          "index",
+          "result"
+        ],
+        "title": "GeneIdentifyUpdate",
+        "type": "object"
+      },
+      "GeneResolution": {
+        "additionalProperties": false,
+        "properties": {
+          "candidates": {
+            "items": {
+              "$ref": "#/components/schemas/ResolvedTarget"
+            },
+            "title": "Candidates",
+            "type": "array"
+          },
+          "input_value": {
+            "title": "Input Value",
+            "type": "string"
+          },
+          "lookup_error_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lookup Error Code"
+          },
+          "protein_lookup_issue": {
+            "anyOf": [
+              {
+                "enum": [
+                  "unavailable",
+                  "species_mismatch",
+                  "no_gene_names",
+                  "deleted",
+                  "inactive",
+                  "invalid_response",
+                  "request_rejected"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Protein Lookup Issue"
+          },
+          "status": {
+            "enum": [
+              "resolved",
+              "ambiguous",
+              "not_found",
+              "invalid",
+              "error"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "input_value",
+          "status",
+          "candidates"
+        ],
+        "title": "GeneResolution",
+        "type": "object"
+      },
+      "GeneResolveItem": {
+        "additionalProperties": false,
+        "properties": {
+          "source": {
+            "$ref": "#/components/schemas/TargetInputSource",
+            "default": "manual"
+          },
+          "source_row": {
+            "anyOf": [
+              {
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Row"
+          },
+          "value": {
+            "title": "Value",
+            "type": "string"
+          }
+        },
+        "required": [
+          "value"
+        ],
+        "title": "GeneResolveItem",
+        "type": "object"
+      },
+      "GeneResolveRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/GeneResolveItem"
+            },
+            "minItems": 1,
+            "title": "Items",
+            "type": "array"
+          },
+          "organism": {
+            "$ref": "#/components/schemas/Organism"
+          }
+        },
+        "required": [
+          "organism",
+          "items"
+        ],
+        "title": "GeneResolveRequest",
+        "type": "object"
+      },
+      "GeneResolveResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "limitation_codes": {
+            "items": {
+              "const": "EXACT_IDENTIFIER_ONLY",
+              "type": "string"
+            },
+            "title": "Limitation Codes",
+            "type": "array"
+          },
+          "resolver": {
+            "const": "gencode_local",
+            "default": "gencode_local",
+            "title": "Resolver",
+            "type": "string"
+          },
+          "results": {
+            "items": {
+              "$ref": "#/components/schemas/GeneResolution"
+            },
+            "title": "Results",
+            "type": "array"
+          }
+        },
+        "required": [
+          "results"
+        ],
+        "title": "GeneResolveResponse",
+        "type": "object"
+      },
+      "GeneResultPage": {
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/GeneResultRow"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "page": {
+            "title": "Page",
+            "type": "integer"
+          },
+          "page_size": {
+            "title": "Page Size",
+            "type": "integer"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "total",
+          "page",
+          "page_size"
+        ],
+        "title": "GeneResultPage",
+        "type": "object"
+      },
+      "GeneResultRow": {
+        "additionalProperties": false,
+        "properties": {
+          "cfd_specificity_score": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cfd Specificity Score"
+          },
+          "fallback_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fallback Reason"
+          },
+          "gene_id": {
+            "title": "Gene Id",
+            "type": "string"
+          },
+          "gene_symbol": {
+            "title": "Gene Symbol",
+            "type": "string"
+          },
+          "guide_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Guide Id"
+          },
+          "input_id": {
+            "title": "Input Id",
+            "type": "string"
+          },
+          "pam": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pam"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "selected_guide_count": {
+            "title": "Selected Guide Count",
+            "type": "integer"
+          },
+          "source": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source"
+          },
+          "spacer_20nt": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Spacer 20Nt"
+          },
+          "status": {
+            "enum": [
+              "designed",
+              "partial",
+              "failed",
+              "skipped"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "gene_id",
+          "gene_symbol",
+          "input_id",
+          "status",
+          "selected_guide_count"
+        ],
+        "title": "GeneResultRow",
+        "type": "object"
+      },
+      "GuideResult": {
+        "additionalProperties": false,
+        "properties": {
+          "backup_rank": {
+            "anyOf": [
+              {
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Backup Rank"
+          },
+          "contig": {
+            "title": "Contig",
+            "type": "string"
+          },
+          "cut_position_0based": {
+            "title": "Cut Position 0Based",
+            "type": "integer"
+          },
+          "decision": {
+            "enum": [
+              "selected",
+              "backup",
+              "eligible",
+              "rejected",
+              "not_assessed"
+            ],
+            "title": "Decision",
+            "type": "string"
+          },
+          "final_rank_score": {
+            "anyOf": [
+              {
+                "maximum": 1.0,
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Final Rank Score"
+          },
+          "gc_fraction": {
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Gc Fraction",
+            "type": "number"
+          },
+          "hard_filter_pass": {
+            "title": "Hard Filter Pass",
+            "type": "boolean"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "local_rank": {
+            "minimum": 1.0,
+            "title": "Local Rank",
+            "type": "integer"
+          },
+          "local_rank_score": {
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Local Rank Score",
+            "type": "number"
+          },
+          "pam": {
+            "title": "Pam",
+            "type": "string"
+          },
+          "protospacer_end_0based": {
+            "title": "Protospacer End 0Based",
+            "type": "integer"
+          },
+          "protospacer_start_0based": {
+            "title": "Protospacer Start 0Based",
+            "type": "integer"
+          },
+          "reason_codes": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Reason Codes",
+            "type": "array"
+          },
+          "regulatory_context": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RegulatoryContextResult"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "selection_rank": {
+            "anyOf": [
+              {
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Selection Rank"
+          },
+          "sequence": {
+            "title": "Sequence",
+            "type": "string"
+          },
+          "sequence_activity_score": {
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Sequence Activity Score",
+            "type": "number"
+          },
+          "shortlist_rank": {
+            "anyOf": [
+              {
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Shortlist Rank"
+          },
+          "specificity": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/GuideSpecificityResult"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "strand": {
+            "enum": [
+              "+",
+              "-"
+            ],
+            "title": "Strand",
+            "type": "string"
+          },
+          "targeting_context": {
+            "discriminator": {
+              "mapping": {
+                "cds": "#/components/schemas/CdsGuideContextResult",
+                "tss": "#/components/schemas/TssGuideContextResult"
+              },
+              "propertyName": "kind"
+            },
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/TssGuideContextResult"
+              },
+              {
+                "$ref": "#/components/schemas/CdsGuideContextResult"
+              }
+            ],
+            "title": "Targeting Context"
+          }
+        },
+        "required": [
+          "id",
+          "sequence",
+          "pam",
+          "strand",
+          "contig",
+          "protospacer_start_0based",
+          "protospacer_end_0based",
+          "cut_position_0based",
+          "targeting_context",
+          "gc_fraction",
+          "sequence_activity_score",
+          "local_rank_score",
+          "local_rank",
+          "hard_filter_pass",
+          "specificity",
+          "decision",
+          "reason_codes"
+        ],
+        "title": "GuideResult",
+        "type": "object"
+      },
+      "GuideSpecificityResult": {
+        "additionalProperties": false,
+        "properties": {
+          "cfd_risk_sum": {
+            "minimum": 0.0,
+            "title": "Cfd Risk Sum",
+            "type": "number"
+          },
+          "cfd_specificity_score": {
+            "maximum": 100.0,
+            "minimum": 0.0,
+            "title": "Cfd Specificity Score",
+            "type": "integer"
+          },
+          "exact_additional_loci": {
+            "minimum": 0.0,
+            "title": "Exact Additional Loci",
+            "type": "integer"
+          },
+          "exact_site_count": {
+            "minimum": 0.0,
+            "title": "Exact Site Count",
+            "type": "integer"
+          },
+          "maximum_off_target_cfd": {
+            "minimum": 0.0,
+            "title": "Maximum Off Target Cfd",
+            "type": "number"
+          },
+          "mismatch_site_counts": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Mismatch Site Counts",
+            "type": "array"
+          },
+          "passed": {
+            "title": "Passed",
+            "type": "boolean"
+          },
+          "site_count": {
+            "minimum": 0.0,
+            "title": "Site Count",
+            "type": "integer"
+          },
+          "top_off_targets": {
+            "items": {
+              "$ref": "#/components/schemas/OffTargetSiteResult"
+            },
+            "title": "Top Off Targets",
+            "type": "array"
+          }
+        },
+        "required": [
+          "site_count",
+          "exact_site_count",
+          "exact_additional_loci",
+          "mismatch_site_counts",
+          "cfd_risk_sum",
+          "cfd_specificity_score",
+          "maximum_off_target_cfd",
+          "top_off_targets",
+          "passed"
+        ],
+        "title": "GuideSpecificityResult",
+        "type": "object"
+      },
+      "HTTPValidationError": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationError"
+            },
+            "title": "Detail",
+            "type": "array"
+          }
+        },
+        "title": "HTTPValidationError",
+        "type": "object"
+      },
+      "HealthCheck": {
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "pass",
+              "fail"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "status"
+        ],
+        "title": "HealthCheck",
+        "type": "object"
+      },
+      "HealthResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "checks": {
+            "items": {
+              "$ref": "#/components/schemas/HealthCheck"
+            },
+            "title": "Checks",
+            "type": "array"
+          },
+          "status": {
+            "enum": [
+              "ok",
+              "ready",
+              "not_ready"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status"
+        ],
+        "title": "HealthResponse",
+        "type": "object"
+      },
+      "KnockoutStrategy": {
+        "additionalProperties": false,
+        "properties": {
+          "avoid_last_exon": {
+            "default": true,
+            "title": "Avoid Last Exon",
+            "type": "boolean"
+          },
+          "kind": {
+            "const": "knockout",
+            "default": "knockout",
+            "title": "Kind",
+            "type": "string"
+          },
+          "target_region": {
+            "const": "coding_sequence",
+            "default": "coding_sequence",
+            "title": "Target Region",
+            "type": "string"
+          },
+          "transcript_policy": {
+            "$ref": "#/components/schemas/TranscriptPolicy",
+            "default": "canonical_preferred"
+          }
+        },
+        "title": "KnockoutStrategy",
+        "type": "object"
+      },
+      "NeighboringTssResult": {
+        "additionalProperties": false,
+        "properties": {
+          "annotation_release": {
+            "title": "Annotation Release",
+            "type": "string"
+          },
+          "contig": {
+            "title": "Contig",
+            "type": "string"
+          },
+          "gene_id": {
+            "title": "Gene Id",
+            "type": "string"
+          },
+          "gene_symbol": {
+            "title": "Gene Symbol",
+            "type": "string"
+          },
+          "position_0based": {
+            "minimum": 0.0,
+            "title": "Position 0Based",
+            "type": "integer"
+          },
+          "relative_to_tss_bp": {
+            "title": "Relative To Tss Bp",
+            "type": "integer"
+          },
+          "strand": {
+            "enum": [
+              "+",
+              "-"
+            ],
+            "title": "Strand",
+            "type": "string"
+          },
+          "transcript_ids": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Transcript Ids",
+            "type": "array"
+          }
+        },
+        "required": [
+          "gene_id",
+          "gene_symbol",
+          "transcript_ids",
+          "contig",
+          "position_0based",
+          "strand",
+          "annotation_release",
+          "relative_to_tss_bp"
+        ],
+        "title": "NeighboringTssResult",
+        "type": "object"
+      },
+      "Nuclease": {
+        "enum": [
+          "SpCas9"
+        ],
+        "title": "Nuclease",
+        "type": "string"
+      },
+      "OffTargetRunResult": {
+        "additionalProperties": false,
+        "properties": {
+          "bulges_included": {
+            "const": false,
+            "default": false,
+            "title": "Bulges Included",
+            "type": "boolean"
+          },
+          "engine": {
+            "const": "CRISPRitz",
+            "default": "CRISPRitz",
+            "title": "Engine",
+            "type": "string"
+          },
+          "engine_version": {
+            "const": "2.6.6",
+            "default": "2.6.6",
+            "title": "Engine Version",
+            "type": "string"
+          },
+          "maximum_mismatches": {
+            "minimum": 0.0,
+            "title": "Maximum Mismatches",
+            "type": "integer"
+          },
+          "population_variants_included": {
+            "const": false,
+            "default": false,
+            "title": "Population Variants Included",
+            "type": "boolean"
+          },
+          "score_model": {
+            "const": "CFD",
+            "default": "CFD",
+            "title": "Score Model",
+            "type": "string"
+          },
+          "searched_guide_count": {
+            "minimum": 0.0,
+            "title": "Searched Guide Count",
+            "type": "integer"
+          },
+          "status": {
+            "enum": [
+              "completed",
+              "not_run"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "maximum_mismatches",
+          "searched_guide_count"
+        ],
+        "title": "OffTargetRunResult",
+        "type": "object"
+      },
+      "OffTargetSiteResult": {
+        "additionalProperties": false,
+        "properties": {
+          "cfd_site_score": {
+            "minimum": 0.0,
+            "title": "Cfd Site Score",
+            "type": "number"
+          },
+          "contig": {
+            "title": "Contig",
+            "type": "string"
+          },
+          "direction": {
+            "title": "Direction",
+            "type": "string"
+          },
+          "mismatches": {
+            "minimum": 0.0,
+            "title": "Mismatches",
+            "type": "integer"
+          },
+          "position_0based": {
+            "title": "Position 0Based",
+            "type": "integer"
+          },
+          "target_sequence": {
+            "title": "Target Sequence",
+            "type": "string"
+          }
+        },
+        "required": [
+          "contig",
+          "position_0based",
+          "direction",
+          "target_sequence",
+          "mismatches",
+          "cfd_site_score"
+        ],
+        "title": "OffTargetSiteResult",
+        "type": "object"
+      },
+      "Organism": {
+        "additionalProperties": false,
+        "properties": {
+          "assembly": {
+            "$ref": "#/components/schemas/Assembly"
+          },
+          "species": {
+            "$ref": "#/components/schemas/Species"
+          }
+        },
+        "required": [
+          "species",
+          "assembly"
+        ],
+        "title": "Organism",
+        "type": "object"
+      },
+      "OrganismCapability": {
+        "additionalProperties": false,
+        "properties": {
+          "assemblies": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Assemblies",
+            "type": "array"
+          },
+          "modes": {
+            "items": {
+              "$ref": "#/components/schemas/CrisprMode"
+            },
+            "title": "Modes",
+            "type": "array"
+          },
+          "nucleases": {
+            "items": {
+              "$ref": "#/components/schemas/Nuclease"
+            },
+            "title": "Nucleases",
+            "type": "array"
+          },
+          "species": {
+            "$ref": "#/components/schemas/Species"
+          },
+          "tax_id": {
+            "title": "Tax Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "species",
+          "tax_id",
+          "assemblies",
+          "modes",
+          "nucleases"
+        ],
+        "title": "OrganismCapability",
+        "type": "object"
+      },
+      "PreflightFinding": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "count": {
+            "default": 1,
+            "minimum": 1.0,
+            "title": "Count",
+            "type": "integer"
+          },
+          "severity": {
+            "enum": [
+              "blocker",
+              "warning",
+              "info"
+            ],
+            "title": "Severity",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "severity",
+          "code",
+          "title"
+        ],
+        "title": "PreflightFinding",
+        "type": "object"
+      },
+      "PreflightReference": {
+        "additionalProperties": false,
+        "properties": {
+          "expires_at": {
+            "format": "date-time",
+            "title": "Expires At",
+            "type": "string"
+          },
+          "id": {
+            "pattern": "^pfl_[A-Za-z0-9_-]{16,64}$",
+            "title": "Id",
+            "type": "string"
+          },
+          "input_checksum": {
+            "pattern": "^[a-f0-9]{64}$",
+            "title": "Input Checksum",
+            "type": "string"
+          },
+          "reference_release_id": {
+            "maxLength": 128,
+            "minLength": 1,
+            "pattern": "^[a-z0-9][a-z0-9._-]+$",
+            "title": "Reference Release Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "input_checksum",
+          "reference_release_id",
+          "expires_at"
+        ],
+        "title": "PreflightReference",
+        "type": "object"
+      },
+      "PreflightTargetSummary": {
+        "additionalProperties": false,
+        "properties": {
+          "context_specific": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Context Specific"
+          },
+          "evidence_count": {
+            "minimum": 0.0,
+            "title": "Evidence Count",
+            "type": "integer"
+          },
+          "evidence_kind": {
+            "enum": [
+              "tss",
+              "cds"
+            ],
+            "title": "Evidence Kind",
+            "type": "string"
+          },
+          "fallback_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fallback Reason"
+          },
+          "gene_id": {
+            "title": "Gene Id",
+            "type": "string"
+          },
+          "gene_symbol": {
+            "title": "Gene Symbol",
+            "type": "string"
+          },
+          "identity_conflicts": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/FantomIdentityConflict"
+            },
+            "title": "Identity Conflicts",
+            "type": "array"
+          },
+          "issue_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Issue Code"
+          },
+          "readiness": {
+            "enum": [
+              "ready",
+              "blocked"
+            ],
+            "title": "Readiness",
+            "type": "string"
+          },
+          "selected_count": {
+            "minimum": 0.0,
+            "title": "Selected Count",
+            "type": "integer"
+          },
+          "source": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source"
+          }
+        },
+        "required": [
+          "gene_id",
+          "gene_symbol",
+          "readiness",
+          "evidence_kind",
+          "evidence_count",
+          "selected_count"
+        ],
+        "title": "PreflightTargetSummary",
+        "type": "object"
+      },
+      "ProgressDetails": {
+        "additionalProperties": false,
+        "properties": {
+          "assessed_sequences": {
+            "default": 0,
+            "minimum": 0.0,
+            "title": "Assessed Sequences",
+            "type": "integer"
+          },
+          "candidate_count": {
+            "default": 0,
+            "minimum": 0.0,
+            "title": "Candidate Count",
+            "type": "integer"
+          },
+          "current_gene_id": {
+            "anyOf": [
+              {
+                "maxLength": 128,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Current Gene Id"
+          },
+          "current_gene_symbol": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Current Gene Symbol"
+          },
+          "gene_step": {
+            "anyOf": [
+              {
+                "enum": [
+                  "evidence",
+                  "candidates",
+                  "finalizing",
+                  "complete"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Gene Step"
+          },
+          "genes_candidates_done": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Genes Candidates Done"
+          },
+          "genes_finalized": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Genes Finalized"
+          },
+          "genes_for_assessment": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Genes For Assessment"
+          },
+          "genes_processed": {
+            "default": 0,
+            "minimum": 0.0,
+            "title": "Genes Processed",
+            "type": "integer"
+          },
+          "genes_total": {
+            "minimum": 0.0,
+            "title": "Genes Total",
+            "type": "integer"
+          },
+          "genes_with_scores": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Genes With Scores"
+          },
+          "last_gene_id": {
+            "anyOf": [
+              {
+                "maxLength": 128,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Gene Id"
+          },
+          "last_gene_symbol": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Gene Symbol"
+          },
+          "phase": {
+            "default": "validating",
+            "enum": [
+              "validating",
+              "resources",
+              "candidates",
+              "searching",
+              "scoring",
+              "selecting",
+              "finalizing",
+              "writing",
+              "indexing",
+              "publishing"
+            ],
+            "title": "Phase",
+            "type": "string"
+          },
+          "round_genes": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Round Genes"
+          },
+          "round_number": {
+            "default": 0,
+            "minimum": 0.0,
+            "title": "Round Number",
+            "type": "integer"
+          },
+          "round_sequences": {
+            "default": 0,
+            "minimum": 0.0,
+            "title": "Round Sequences",
+            "type": "integer"
+          },
+          "search_reference": {
+            "anyOf": [
+              {
+                "maxLength": 128,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Search Reference"
+          },
+          "search_started_at_ms": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Search Started At Ms"
+          },
+          "selected_guides": {
+            "default": 0,
+            "minimum": 0.0,
+            "title": "Selected Guides",
+            "type": "integer"
+          },
+          "skipped_genes": {
+            "default": 0,
+            "minimum": 0.0,
+            "title": "Skipped Genes",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "genes_total"
+        ],
+        "title": "ProgressDetails",
+        "type": "object"
+      },
+      "ProjectMetadata": {
+        "additionalProperties": false,
+        "properties": {
+          "description": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "name": {
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "ProjectMetadata",
+        "type": "object"
+      },
+      "QcCheck": {
+        "additionalProperties": false,
+        "properties": {
+          "category": {
+            "enum": [
+              "input",
+              "target",
+              "guide",
+              "off_target",
+              "library",
+              "reproducibility"
+            ],
+            "title": "Category",
+            "type": "string"
+          },
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "pass",
+              "warning",
+              "fail",
+              "not_run"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "category",
+          "status",
+          "code",
+          "title"
+        ],
+        "title": "QcCheck",
+        "type": "object"
+      },
+      "QcDocument": {
+        "additionalProperties": false,
+        "properties": {
+          "checks": {
+            "items": {
+              "$ref": "#/components/schemas/QcCheck"
+            },
+            "title": "Checks",
+            "type": "array"
+          },
+          "limitations": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Limitations",
+            "type": "array"
+          },
+          "overall_status": {
+            "enum": [
+              "pass_with_limitations",
+              "review",
+              "fail"
+            ],
+            "title": "Overall Status",
+            "type": "string"
+          },
+          "schema_version": {
+            "const": "1.1",
+            "default": "1.1",
+            "title": "Schema Version",
+            "type": "string"
+          },
+          "task_id": {
+            "title": "Task Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "task_id",
+          "overall_status",
+          "checks",
+          "limitations"
+        ],
+        "title": "QcDocument",
+        "type": "object"
+      },
+      "RegulatoryContextResult": {
+        "additionalProperties": false,
+        "properties": {
+          "overlapping_tss": {
+            "items": {
+              "$ref": "#/components/schemas/NeighboringTssResult"
+            },
+            "title": "Overlapping Tss",
+            "type": "array"
+          },
+          "source": {
+            "const": "frozen_gencode_transcripts",
+            "default": "frozen_gencode_transcripts",
+            "title": "Source",
+            "type": "string"
+          },
+          "standard_window_bp": {
+            "maxItems": 2,
+            "minItems": 2,
+            "prefixItems": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "integer"
+              }
+            ],
+            "title": "Standard Window Bp",
+            "type": "array"
+          },
+          "status": {
+            "enum": [
+              "assessed",
+              "unavailable"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "standard_window_bp",
+          "overlapping_tss"
+        ],
+        "title": "RegulatoryContextResult",
+        "type": "object"
+      },
+      "RegulatoryStrategy": {
+        "additionalProperties": false,
+        "properties": {
+          "allow_tss_fallback": {
+            "default": true,
+            "title": "Allow Tss Fallback",
+            "type": "boolean"
+          },
+          "cell_type": {
+            "anyOf": [
+              {
+                "maxLength": 255,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cell Type"
+          },
+          "context_id": {
+            "maxLength": 128,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$",
+            "title": "Context Id",
+            "type": "string"
+          },
+          "custom_tss_bed": {
+            "anyOf": [
+              {
+                "maxLength": 500000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Custom Tss Bed"
+          },
+          "data_source": {
+            "$ref": "#/components/schemas/ExpressionDataSource",
+            "default": "FANTOM5"
+          },
+          "include_alternative_tss": {
+            "default": false,
+            "title": "Include Alternative Tss",
+            "type": "boolean"
+          },
+          "kind": {
+            "const": "regulatory",
+            "default": "regulatory",
+            "title": "Kind",
+            "type": "string"
+          },
+          "matched_sample_ids": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 2000,
+            "title": "Matched Sample Ids",
+            "type": "array"
+          },
+          "minimum_cage_activity": {
+            "anyOf": [
+              {
+                "maximum": 1000000.0,
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Minimum Cage Activity"
+          },
+          "minimum_detection_fraction": {
+            "default": 0.5,
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Minimum Detection Fraction",
+            "type": "number"
+          },
+          "minimum_tpm": {
+            "default": 1.0,
+            "maximum": 1000000.0,
+            "minimum": 0.0,
+            "title": "Minimum Tpm",
+            "type": "number"
+          },
+          "tss_policy": {
+            "$ref": "#/components/schemas/TssPolicy",
+            "default": "dominant_active_tss"
+          }
+        },
+        "required": [
+          "context_id"
+        ],
+        "title": "RegulatoryStrategy",
+        "type": "object"
+      },
+      "ResolvedTarget": {
+        "additionalProperties": false,
+        "properties": {
+          "gene_id": {
+            "maxLength": 128,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$",
+            "title": "Gene Id",
+            "type": "string"
+          },
+          "gene_symbol": {
+            "maxLength": 64,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._()-]*$",
+            "title": "Gene Symbol",
+            "type": "string"
+          },
+          "input_value": {
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Input Value",
+            "type": "string"
+          },
+          "source": {
+            "$ref": "#/components/schemas/TargetInputSource",
+            "default": "manual"
+          },
+          "source_row": {
+            "anyOf": [
+              {
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Row"
+          },
+          "species": {
+            "$ref": "#/components/schemas/Species"
+          },
+          "tax_id": {
+            "title": "Tax Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "input_value",
+          "gene_id",
+          "gene_symbol",
+          "species",
+          "tax_id"
+        ],
+        "title": "ResolvedTarget",
+        "type": "object"
+      },
+      "ResultOverview": {
+        "additionalProperties": false,
+        "properties": {
+          "algorithm_profile_id": {
+            "title": "Algorithm Profile Id",
+            "type": "string"
+          },
+          "algorithm_profile_version": {
+            "title": "Algorithm Profile Version",
+            "type": "string"
+          },
+          "assembly": {
+            "title": "Assembly",
+            "type": "string"
+          },
+          "checked_target_count": {
+            "title": "Checked Target Count",
+            "type": "integer"
+          },
+          "guides_per_gene": {
+            "title": "Guides Per Gene",
+            "type": "integer"
+          },
+          "mode": {
+            "title": "Mode",
+            "type": "string"
+          },
+          "off_target": {
+            "$ref": "#/components/schemas/OffTargetRunResult"
+          },
+          "reference_release_id": {
+            "title": "Reference Release Id",
+            "type": "string"
+          },
+          "skipped_target_count": {
+            "title": "Skipped Target Count",
+            "type": "integer"
+          },
+          "summary": {
+            "$ref": "#/components/schemas/DesignResultSummary"
+          },
+          "task_id": {
+            "title": "Task Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "task_id",
+          "summary",
+          "checked_target_count",
+          "skipped_target_count",
+          "guides_per_gene",
+          "mode",
+          "assembly",
+          "algorithm_profile_id",
+          "algorithm_profile_version",
+          "reference_release_id",
+          "off_target"
+        ],
+        "title": "ResultOverview",
+        "type": "object"
+      },
+      "RuntimeSetting": {
+        "additionalProperties": false,
+        "properties": {
+          "configured": {
+            "title": "Configured",
+            "type": "integer"
+          },
+          "effective": {
+            "title": "Effective",
+            "type": "integer"
+          },
+          "key": {
+            "enum": [
+              "max_concurrent_tasks",
+              "worker_threads",
+              "task_timeout_seconds"
+            ],
+            "title": "Key",
+            "type": "string"
+          },
+          "minimum": {
+            "title": "Minimum",
+            "type": "integer"
+          },
+          "restart_required": {
+            "title": "Restart Required",
+            "type": "boolean"
+          },
+          "safe_limit": {
+            "title": "Safe Limit",
+            "type": "integer"
+          },
+          "source": {
+            "enum": [
+              "database",
+              "environment_or_default"
+            ],
+            "title": "Source",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "configured",
+          "effective",
+          "source",
+          "safe_limit",
+          "minimum",
+          "restart_required"
+        ],
+        "title": "RuntimeSetting",
+        "type": "object"
+      },
+      "RuntimeSettingsResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/RuntimeSetting"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "RuntimeSettingsResponse",
+        "type": "object"
+      },
+      "RuntimeSettingsUpdateRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "values": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "maxProperties": 3,
+            "minProperties": 1,
+            "title": "Values",
+            "type": "object"
+          }
+        },
+        "required": [
+          "values"
+        ],
+        "title": "RuntimeSettingsUpdateRequest",
+        "type": "object"
+      },
+      "SkippedTarget": {
+        "additionalProperties": false,
+        "properties": {
+          "gene_id": {
+            "title": "Gene Id",
+            "type": "string"
+          },
+          "gene_symbol": {
+            "title": "Gene Symbol",
+            "type": "string"
+          },
+          "issue_code": {
+            "pattern": "^[A-Z][A-Z0-9_]{2,63}$",
+            "title": "Issue Code",
+            "type": "string"
+          }
+        },
+        "required": [
+          "gene_id",
+          "gene_symbol",
+          "issue_code"
+        ],
+        "title": "SkippedTarget",
+        "type": "object"
+      },
+      "Species": {
+        "enum": [
+          "human",
+          "mouse"
+        ],
+        "title": "Species",
+        "type": "string"
+      },
+      "SpecificationValidationResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "specification": {
+            "$ref": "#/components/schemas/DesignSpecification"
+          },
+          "specification_checksum": {
+            "title": "Specification Checksum",
+            "type": "string"
+          },
+          "valid": {
+            "const": true,
+            "default": true,
+            "title": "Valid",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "specification_checksum",
+          "specification"
+        ],
+        "title": "SpecificationValidationResponse",
+        "type": "object"
+      },
+      "TargetInputSource": {
+        "enum": [
+          "manual",
+          "upload",
+          "api",
+          "example"
+        ],
+        "title": "TargetInputSource",
+        "type": "string"
+      },
+      "TaskArtifactListResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/TaskArtifactSummary"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "TaskArtifactListResponse",
+        "type": "object"
+      },
+      "TaskArtifactSummary": {
+        "additionalProperties": false,
+        "properties": {
+          "category": {
+            "enum": [
+              "result",
+              "qc",
+              "data",
+              "manifest"
+            ],
+            "title": "Category",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "filename": {
+            "title": "Filename",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "media_type": {
+            "title": "Media Type",
+            "type": "string"
+          },
+          "sha256": {
+            "pattern": "^[a-f0-9]{64}$",
+            "title": "Sha256",
+            "type": "string"
+          },
+          "size_bytes": {
+            "minimum": 0.0,
+            "title": "Size Bytes",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "key",
+          "category",
+          "filename",
+          "media_type",
+          "size_bytes",
+          "sha256",
+          "created_at"
+        ],
+        "title": "TaskArtifactSummary",
+        "type": "object"
+      },
+      "TaskDiagnosticResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "diagnostic_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Diagnostic Id"
+          },
+          "error_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error Code"
+          },
+          "error_message": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error Message"
+          },
+          "log": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Log"
+          },
+          "log_truncated": {
+            "default": false,
+            "title": "Log Truncated",
+            "type": "boolean"
+          },
+          "stage": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TaskStage"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "status": {
+            "$ref": "#/components/schemas/TaskStatus"
+          },
+          "task_id": {
+            "title": "Task Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "task_id",
+          "status",
+          "stage",
+          "error_code",
+          "error_message",
+          "diagnostic_id",
+          "log"
+        ],
+        "title": "TaskDiagnosticResponse",
+        "type": "object"
+      },
+      "TaskStage": {
+        "enum": [
+          "validation",
+          "resource_resolution",
+          "target_region",
+          "candidate_generation",
+          "filtering_scoring",
+          "off_target",
+          "final_selection",
+          "artifacts"
+        ],
+        "title": "TaskStage",
+        "type": "string"
+      },
+      "TaskStatus": {
+        "enum": [
+          "queued",
+          "running",
+          "cancelling",
+          "completed",
+          "failed",
+          "cancelled",
+          "interrupted"
+        ],
+        "title": "TaskStatus",
+        "type": "string"
+      },
+      "TranscriptPolicy": {
+        "enum": [
+          "all_coding_transcripts",
+          "canonical_preferred"
+        ],
+        "title": "TranscriptPolicy",
+        "type": "string"
+      },
+      "TssEvidenceResult": {
+        "additionalProperties": false,
+        "properties": {
+          "context_id": {
+            "title": "Context Id",
+            "type": "string"
+          },
+          "context_name": {
+            "title": "Context Name",
+            "type": "string"
+          },
+          "evaluated_peak_count": {
+            "minimum": 0.0,
+            "title": "Evaluated Peak Count",
+            "type": "integer"
+          },
+          "fallback_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fallback Reason"
+          },
+          "identity_conflicts": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/FantomIdentityConflict"
+            },
+            "title": "Identity Conflicts",
+            "type": "array"
+          },
+          "kind": {
+            "const": "tss",
+            "default": "tss",
+            "title": "Kind",
+            "type": "string"
+          },
+          "selected_peaks": {
+            "items": {
+              "$ref": "#/components/schemas/TssPeakResult"
+            },
+            "title": "Selected Peaks",
+            "type": "array"
+          },
+          "selection_attempts": {
+            "default": [],
+            "items": {
+              "maxItems": 2,
+              "minItems": 2,
+              "prefixItems": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "string"
+                }
+              ],
+              "type": "array"
+            },
+            "title": "Selection Attempts",
+            "type": "array"
+          }
+        },
+        "required": [
+          "context_id",
+          "context_name",
+          "evaluated_peak_count",
+          "selected_peaks"
+        ],
+        "title": "TssEvidenceResult",
+        "type": "object"
+      },
+      "TssGuideContextResult": {
+        "additionalProperties": false,
+        "properties": {
+          "evidence_score": {
+            "anyOf": [
+              {
+                "maximum": 1.0,
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Evidence Score"
+          },
+          "kind": {
+            "const": "tss",
+            "default": "tss",
+            "title": "Kind",
+            "type": "string"
+          },
+          "position_score": {
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Position Score",
+            "type": "number"
+          },
+          "relative_to_tss_bp": {
+            "title": "Relative To Tss Bp",
+            "type": "integer"
+          },
+          "tss_peak_id": {
+            "title": "Tss Peak Id",
+            "type": "string"
+          },
+          "tss_position_0based": {
+            "title": "Tss Position 0Based",
+            "type": "integer"
+          },
+          "tss_strand": {
+            "enum": [
+              "+",
+              "-"
+            ],
+            "title": "Tss Strand",
+            "type": "string"
+          },
+          "window_class": {
+            "enum": [
+              "ideal",
+              "standard",
+              "rescue"
+            ],
+            "title": "Window Class",
+            "type": "string"
+          }
+        },
+        "required": [
+          "tss_peak_id",
+          "tss_position_0based",
+          "tss_strand",
+          "relative_to_tss_bp",
+          "window_class",
+          "position_score",
+          "evidence_score"
+        ],
+        "title": "TssGuideContextResult",
+        "type": "object"
+      },
+      "TssPeakResult": {
+        "additionalProperties": false,
+        "properties": {
+          "annotation_release": {
+            "title": "Annotation Release",
+            "type": "string"
+          },
+          "build": {
+            "title": "Build",
+            "type": "string"
+          },
+          "context_specific": {
+            "title": "Context Specific",
+            "type": "boolean"
+          },
+          "contig": {
+            "title": "Contig",
+            "type": "string"
+          },
+          "detection_fraction": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Detection Fraction"
+          },
+          "mapping_method": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mapping Method"
+          },
+          "median_tpm": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Median Tpm"
+          },
+          "peak_id": {
+            "title": "Peak Id",
+            "type": "string"
+          },
+          "position_0based": {
+            "title": "Position 0Based",
+            "type": "integer"
+          },
+          "promoter_usage_fraction": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Promoter Usage Fraction"
+          },
+          "refseq_transcript_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Refseq Transcript Id"
+          },
+          "selected": {
+            "title": "Selected",
+            "type": "boolean"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          },
+          "strand": {
+            "enum": [
+              "+",
+              "-"
+            ],
+            "title": "Strand",
+            "type": "string"
+          },
+          "transcript_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Transcript Id"
+          }
+        },
+        "required": [
+          "peak_id",
+          "source",
+          "annotation_release",
+          "context_specific",
+          "build",
+          "contig",
+          "position_0based",
+          "strand",
+          "median_tpm",
+          "detection_fraction",
+          "promoter_usage_fraction",
+          "selected"
+        ],
+        "title": "TssPeakResult",
+        "type": "object"
+      },
+      "TssPolicy": {
+        "enum": [
+          "dominant_active_tss",
+          "all_active_tss",
+          "user_defined_tss"
+        ],
+        "title": "TssPolicy",
+        "type": "string"
+      },
+      "ValidationError": {
+        "properties": {
+          "ctx": {
+            "title": "Context",
+            "type": "object"
+          },
+          "input": {
+            "title": "Input"
+          },
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "title": "Location",
+            "type": "array"
+          },
+          "msg": {
+            "title": "Message",
+            "type": "string"
+          },
+          "type": {
+            "title": "Error Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ValidationError",
+        "type": "object"
+      }
+    }
+  },
+  "info": {
+    "title": "Vivo-sgRNA",
+    "version": "0.1.0"
+  },
+  "openapi": "3.1.0",
+  "paths": {
+    "/api/v1/admin/administrators": {
+      "get": {
+        "operationId": "read_administrators_api_v1_admin_administrators_get",
+        "parameters": [
+          {
+            "in": "cookie",
+            "name": "vivo_sgrna_admin_session",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Vivo Sgrna Admin Session"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdministratorListResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Read Administrators",
+        "tags": [
+          "Administration"
+        ]
+      }
+    },
+    "/api/v1/admin/algorithms": {
+      "get": {
+        "operationId": "read_admin_algorithms_api_v1_admin_algorithms_get",
+        "parameters": [
+          {
+            "in": "cookie",
+            "name": "vivo_sgrna_admin_session",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Vivo Sgrna Admin Session"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/AdminAlgorithmSummary"
+                  },
+                  "title": "Response Read Admin Algorithms Api V1 Admin Algorithms Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Read Admin Algorithms",
+        "tags": [
+          "Administration"
+        ]
+      }
+    },
+    "/api/v1/admin/audit": {
+      "get": {
+        "operationId": "read_admin_audit_api_v1_admin_audit_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "default": 1,
+              "minimum": 1,
+              "title": "Page",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page_size",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Page Size",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "cookie",
+            "name": "vivo_sgrna_admin_session",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Vivo Sgrna Admin Session"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuditLogListResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Read Admin Audit",
+        "tags": [
+          "Administration"
+        ]
+      }
+    },
+    "/api/v1/admin/dashboard": {
+      "get": {
+        "operationId": "read_admin_dashboard_api_v1_admin_dashboard_get",
+        "parameters": [
+          {
+            "in": "cookie",
+            "name": "vivo_sgrna_admin_session",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Vivo Sgrna Admin Session"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminDashboardResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Read Admin Dashboard",
+        "tags": [
+          "Administration"
+        ]
+      }
+    },
+    "/api/v1/admin/resources": {
+      "get": {
+        "operationId": "read_admin_resources_api_v1_admin_resources_get",
+        "parameters": [
+          {
+            "in": "cookie",
+            "name": "vivo_sgrna_admin_session",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Vivo Sgrna Admin Session"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminResourceSummary"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Read Admin Resources",
+        "tags": [
+          "Administration"
+        ]
+      }
+    },
+    "/api/v1/admin/session": {
+      "delete": {
+        "operationId": "logout_admin_api_v1_admin_session_delete",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "X-CSRF-Token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Csrf-Token"
+            }
+          },
+          {
+            "in": "cookie",
+            "name": "vivo_sgrna_admin_session",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Vivo Sgrna Admin Session"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Logout Admin",
+        "tags": [
+          "Administration"
+        ]
+      },
+      "get": {
+        "operationId": "read_admin_session_api_v1_admin_session_get",
+        "parameters": [
+          {
+            "in": "cookie",
+            "name": "vivo_sgrna_admin_session",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Vivo Sgrna Admin Session"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminSessionResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Read Admin Session",
+        "tags": [
+          "Administration"
+        ]
+      },
+      "post": {
+        "operationId": "login_admin_api_v1_admin_session_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdminLoginRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminSessionResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Login Admin",
+        "tags": [
+          "Administration"
+        ]
+      }
+    },
+    "/api/v1/admin/settings": {
+      "get": {
+        "operationId": "read_admin_settings_api_v1_admin_settings_get",
+        "parameters": [
+          {
+            "in": "cookie",
+            "name": "vivo_sgrna_admin_session",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Vivo Sgrna Admin Session"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RuntimeSettingsResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Read Admin Settings",
+        "tags": [
+          "Administration"
+        ]
+      },
+      "patch": {
+        "operationId": "update_admin_settings_api_v1_admin_settings_patch",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "X-CSRF-Token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Csrf-Token"
+            }
+          },
+          {
+            "in": "cookie",
+            "name": "vivo_sgrna_admin_session",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Vivo Sgrna Admin Session"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RuntimeSettingsUpdateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RuntimeSettingsResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Update Admin Settings",
+        "tags": [
+          "Administration"
+        ]
+      }
+    },
+    "/api/v1/admin/tasks": {
+      "get": {
+        "operationId": "read_admin_tasks_api_v1_admin_tasks_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "default": 1,
+              "minimum": 1,
+              "title": "Page",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page_size",
+            "required": false,
+            "schema": {
+              "default": 25,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Page Size",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/TaskStatus"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Status"
+            }
+          },
+          {
+            "in": "query",
+            "name": "query",
+            "required": false,
+            "schema": {
+              "default": "",
+              "maxLength": 120,
+              "title": "Query",
+              "type": "string"
+            }
+          },
+          {
+            "in": "cookie",
+            "name": "vivo_sgrna_admin_session",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Vivo Sgrna Admin Session"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminTaskListResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Read Admin Tasks",
+        "tags": [
+          "Administration"
+        ]
+      }
+    },
+    "/api/v1/admin/tasks/{task_id}": {
+      "get": {
+        "operationId": "read_admin_task_api_v1_admin_tasks__task_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "task_id",
+            "required": true,
+            "schema": {
+              "title": "Task Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "cookie",
+            "name": "vivo_sgrna_admin_session",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Vivo Sgrna Admin Session"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminTaskDetailResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Read Admin Task",
+        "tags": [
+          "Administration"
+        ]
+      }
+    },
+    "/api/v1/admin/tasks/{task_id}/artifacts/{artifact_id}": {
+      "get": {
+        "operationId": "download_task_artifact_as_admin_api_v1_admin_tasks__task_id__artifacts__artifact_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "task_id",
+            "required": true,
+            "schema": {
+              "title": "Task Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "artifact_id",
+            "required": true,
+            "schema": {
+              "title": "Artifact Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "cookie",
+            "name": "vivo_sgrna_admin_session",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Vivo Sgrna Admin Session"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Download Task Artifact As Admin",
+        "tags": [
+          "Administration"
+        ]
+      }
+    },
+    "/api/v1/admin/tasks/{task_id}/cancel": {
+      "post": {
+        "operationId": "cancel_task_as_admin_api_v1_admin_tasks__task_id__cancel_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "task_id",
+            "required": true,
+            "schema": {
+              "title": "Task Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-CSRF-Token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Csrf-Token"
+            }
+          },
+          {
+            "in": "cookie",
+            "name": "vivo_sgrna_admin_session",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Vivo Sgrna Admin Session"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminTaskSummary"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Cancel Task As Admin",
+        "tags": [
+          "Administration"
+        ]
+      }
+    },
+    "/api/v1/admin/tasks/{task_id}/retry": {
+      "post": {
+        "operationId": "retry_task_as_admin_api_v1_admin_tasks__task_id__retry_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "task_id",
+            "required": true,
+            "schema": {
+              "title": "Task Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-CSRF-Token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Csrf-Token"
+            }
+          },
+          {
+            "in": "cookie",
+            "name": "vivo_sgrna_admin_session",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Vivo Sgrna Admin Session"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminTaskSummary"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Retry Task As Admin",
+        "tags": [
+          "Administration"
+        ]
+      }
+    },
+    "/api/v1/capabilities": {
+      "get": {
+        "operationId": "capabilities_api_v1_capabilities_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapabilitiesResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Capabilities",
+        "tags": [
+          "Capabilities"
+        ]
+      }
+    },
+    "/api/v1/design-specifications/validate": {
+      "post": {
+        "operationId": "validate_design_specification_api_v1_design_specifications_validate_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DesignSpecification"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SpecificationValidationResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Validate Design Specification",
+        "tags": [
+          "Design Preparation"
+        ]
+      }
+    },
+    "/api/v1/design-tasks": {
+      "post": {
+        "operationId": "submit_design_task_api_v1_design_tasks_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 200,
+              "minLength": 32,
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._~-]+$",
+              "title": "Idempotency-Key",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DesignSpecification"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DesignTaskAcceptedResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Submit Design Task",
+        "tags": [
+          "Design Tasks"
+        ]
+      }
+    },
+    "/api/v1/design-tasks/{task_id}": {
+      "get": {
+        "operationId": "read_design_task_api_v1_design_tasks__task_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "task_id",
+            "required": true,
+            "schema": {
+              "title": "Task Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DesignTaskSnapshot"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Read Design Task",
+        "tags": [
+          "Design Tasks"
+        ]
+      }
+    },
+    "/api/v1/design-tasks/{task_id}/archive": {
+      "get": {
+        "operationId": "download_design_task_archive_api_v1_design_tasks__task_id__archive_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "task_id",
+            "required": true,
+            "schema": {
+              "title": "Task Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/zip": {
+                "schema": {
+                  "format": "binary",
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Download Design Task Archive",
+        "tags": [
+          "Design Results"
+        ]
+      }
+    },
+    "/api/v1/design-tasks/{task_id}/artifacts": {
+      "get": {
+        "operationId": "list_design_task_artifacts_api_v1_design_tasks__task_id__artifacts_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "task_id",
+            "required": true,
+            "schema": {
+              "title": "Task Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaskArtifactListResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Design Task Artifacts",
+        "tags": [
+          "Design Results"
+        ]
+      }
+    },
+    "/api/v1/design-tasks/{task_id}/artifacts/{artifact_id}": {
+      "get": {
+        "operationId": "download_design_task_artifact_api_v1_design_tasks__task_id__artifacts__artifact_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "task_id",
+            "required": true,
+            "schema": {
+              "title": "Task Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "artifact_id",
+            "required": true,
+            "schema": {
+              "title": "Artifact Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Download Design Task Artifact",
+        "tags": [
+          "Design Results"
+        ]
+      }
+    },
+    "/api/v1/design-tasks/{task_id}/cancel": {
+      "post": {
+        "operationId": "cancel_design_task_api_v1_design_tasks__task_id__cancel_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "task_id",
+            "required": true,
+            "schema": {
+              "title": "Task Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DesignTaskSnapshot"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Cancel Design Task",
+        "tags": [
+          "Design Tasks"
+        ]
+      }
+    },
+    "/api/v1/design-tasks/{task_id}/diagnostic": {
+      "get": {
+        "description": "Read the safe, bounded diagnostic for a task failure.\n\nThe task capability is required just like the task snapshot. The API never\nexposes the worker's raw traceback or arbitrary files from the runtime\ndirectory; only the diagnostic created for the task's current failure is\neligible for reading.",
+        "operationId": "read_design_task_diagnostic_api_v1_design_tasks__task_id__diagnostic_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "task_id",
+            "required": true,
+            "schema": {
+              "title": "Task Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaskDiagnosticResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Read Design Task Diagnostic",
+        "tags": [
+          "Design Tasks"
+        ]
+      }
+    },
+    "/api/v1/design-tasks/{task_id}/qc": {
+      "get": {
+        "operationId": "read_design_qc_api_v1_design_tasks__task_id__qc_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "task_id",
+            "required": true,
+            "schema": {
+              "title": "Task Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QcDocument"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Read Design Qc",
+        "tags": [
+          "Design Results"
+        ]
+      }
+    },
+    "/api/v1/design-tasks/{task_id}/result": {
+      "get": {
+        "operationId": "read_design_result_api_v1_design_tasks__task_id__result_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "task_id",
+            "required": true,
+            "schema": {
+              "title": "Task Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DesignResultDocument"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Read Design Result",
+        "tags": [
+          "Design Results"
+        ]
+      }
+    },
+    "/api/v1/design-tasks/{task_id}/result/export": {
+      "get": {
+        "operationId": "export_result_csv_api_v1_design_tasks__task_id__result_export_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "task_id",
+            "required": true,
+            "schema": {
+              "title": "Task Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "kind",
+            "required": false,
+            "schema": {
+              "default": "genes",
+              "enum": [
+                "genes",
+                "guides"
+              ],
+              "title": "Kind",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "include_backups",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Include Backups",
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Export Result Csv",
+        "tags": [
+          "Design Results"
+        ]
+      }
+    },
+    "/api/v1/design-tasks/{task_id}/result/genes": {
+      "get": {
+        "operationId": "read_result_genes_api_v1_design_tasks__task_id__result_genes_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "task_id",
+            "required": true,
+            "schema": {
+              "title": "Task Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "default": "",
+              "maxLength": 128,
+              "title": "Q",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "default": "all",
+              "enum": [
+                "all",
+                "designed",
+                "partial",
+                "failed",
+                "skipped"
+              ],
+              "title": "Status",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "default": 1,
+              "maximum": 1000000,
+              "minimum": 1,
+              "title": "Page",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page_size",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Page Size",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GeneResultPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Read Result Genes",
+        "tags": [
+          "Design Results"
+        ]
+      }
+    },
+    "/api/v1/design-tasks/{task_id}/result/genes/{gene_id}": {
+      "get": {
+        "operationId": "read_result_gene_api_v1_design_tasks__task_id__result_genes__gene_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "task_id",
+            "required": true,
+            "schema": {
+              "title": "Task Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "gene_id",
+            "required": true,
+            "schema": {
+              "title": "Gene Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GeneDesignResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Read Result Gene",
+        "tags": [
+          "Design Results"
+        ]
+      }
+    },
+    "/api/v1/design-tasks/{task_id}/result/overview": {
+      "get": {
+        "operationId": "read_result_overview_api_v1_design_tasks__task_id__result_overview_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "task_id",
+            "required": true,
+            "schema": {
+              "title": "Task Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResultOverview"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Read Result Overview",
+        "tags": [
+          "Design Results"
+        ]
+      }
+    },
+    "/api/v1/design-tasks/{task_id}/retry": {
+      "post": {
+        "operationId": "retry_design_task_run_api_v1_design_tasks__task_id__retry_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "task_id",
+            "required": true,
+            "schema": {
+              "title": "Task Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DesignTaskSnapshot"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Retry Design Task Run",
+        "tags": [
+          "Design Tasks"
+        ]
+      }
+    },
+    "/api/v1/expression-contexts": {
+      "get": {
+        "operationId": "search_expression_contexts_api_v1_expression_contexts_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "species",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Species"
+            }
+          },
+          {
+            "in": "query",
+            "name": "query",
+            "required": false,
+            "schema": {
+              "default": "",
+              "maxLength": 120,
+              "title": "Query",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 2000,
+              "maximum": 2000,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExpressionContextSearchResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Search Expression Contexts",
+        "tags": [
+          "Design Preparation"
+        ]
+      }
+    },
+    "/api/v1/genes/identify": {
+      "post": {
+        "description": "Send JSON GeneResolveRequest, or raw file bytes with filename/species/assembly query parameters.",
+        "operationId": "identify_genes_api_v1_genes_identify_post",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "filename",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Filename"
+            }
+          },
+          {
+            "in": "query",
+            "name": "species",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Species"
+            }
+          },
+          {
+            "in": "query",
+            "name": "assembly",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Assembly"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GeneResolveRequest"
+              }
+            },
+            "application/octet-stream": {
+              "schema": {
+                "format": "binary",
+                "type": "string"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/x-ndjson": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "NDJSON stream: inputs, results, progress, complete or error"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Identify Genes",
+        "tags": [
+          "Design Preparation"
+        ]
+      }
+    },
+    "/api/v1/genes/resolve": {
+      "post": {
+        "operationId": "resolve_genes_api_v1_genes_resolve_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GeneResolveRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GeneResolveResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Resolve Genes",
+        "tags": [
+          "Design Preparation"
+        ]
+      }
+    },
+    "/api/v1/health/live": {
+      "get": {
+        "operationId": "liveness_api_v1_health_live_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HealthResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Liveness",
+        "tags": [
+          "Health"
+        ]
+      }
+    },
+    "/api/v1/health/ready": {
+      "get": {
+        "operationId": "readiness_api_v1_health_ready_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HealthResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Readiness",
+        "tags": [
+          "Health"
+        ]
+      }
+    },
+    "/api/v1/preflights": {
+      "post": {
+        "operationId": "run_design_preflight_api_v1_preflights_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DesignPreflightRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DesignPreflightResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Run Design Preflight",
+        "tags": [
+          "Design Preparation"
+        ]
+      }
+    }
+  }
+}

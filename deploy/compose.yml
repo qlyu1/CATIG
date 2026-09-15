@@ -1,0 +1,53 @@
+# 正式部署：固定镜像、Nginx 对外服务、参考数据只读挂载。
+services:
+  api:
+    image: ${VIVO_SGRNA_BACKEND_IMAGE:-vivo-sgrna-backend}:${VIVO_SGRNA_IMAGE_TAG:-latest}
+    env_file:
+      - ../.env
+    environment: &production_environment
+      VIVO_SGRNA_ENVIRONMENT: production
+      VIVO_SGRNA_DEBUG: "false"
+      VIVO_SGRNA_ADMIN_COOKIE_SECURE: "true"
+      VIVO_SGRNA_RUNTIME_DIR: /srv/vivo-sgrna/runtime
+      VIVO_SGRNA_REFERENCE_DATA_DIR: /srv/vivo-sgrna/reference-data
+      VIVO_SGRNA_DATABASE_URL: sqlite+aiosqlite:////srv/vivo-sgrna/runtime/app.db
+    volumes:
+      - ../runtime:/srv/vivo-sgrna/runtime
+      - ../reference-data:/srv/vivo-sgrna/reference-data:ro
+    command: ["sh", "-c", "alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port 8000"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/v1/health/live', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 15s
+    restart: unless-stopped
+
+  worker:
+    image: ${VIVO_SGRNA_BACKEND_IMAGE:-vivo-sgrna-backend}:${VIVO_SGRNA_IMAGE_TAG:-latest}
+    env_file:
+      - ../.env
+    environment: *production_environment
+    volumes:
+      - ../runtime:/srv/vivo-sgrna/runtime
+      - ../reference-data:/srv/vivo-sgrna/reference-data:ro
+    command: ["python", "-m", "app.worker.main", "run"]
+    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_healthy
+
+  frontend:
+    image: ${VIVO_SGRNA_FRONTEND_IMAGE:-vivo-sgrna-frontend}:${VIVO_SGRNA_IMAGE_TAG:-latest}
+    ports:
+      - "${VIVO_SGRNA_WEB_PORT:-3080}:80"
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "--spider", "-q", "http://127.0.0.1/"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    restart: unless-stopped

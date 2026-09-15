@@ -1,0 +1,48 @@
+[
+  {
+    "id": "human-crispri-myh7",
+    "species": "human",
+    "assembly": "hg38",
+    "mode": "CRISPRi",
+    "gene_id": "ENSG00000092054",
+    "gene_symbol": "MYH7",
+    "context_id": "human:cardiomyocyte-abcd1234",
+    "strategy": "regulatory",
+    "expected_context": "tss",
+    "minimum_candidates": 1
+  },
+  {
+    "id": "mouse-crispra-myh7",
+    "species": "mouse",
+    "assembly": "mm10",
+    "mode": "CRISPRa",
+    "gene_id": "ENSMUSG00000053093",
+    "gene_symbol": "Myh7",
+    "context_id": "mouse:cardiomyocyte-abcd1234",
+    "strategy": "regulatory",
+    "expected_context": "tss",
+    "minimum_candidates": 1
+  },
+  {
+    "id": "human-ko-myh7",
+    "species": "human",
+    "assembly": "hg38",
+    "mode": "CRISPR-KO",
+    "gene_id": "ENSG00000092054",
+    "gene_symbol": "MYH7",
+    "strategy": "knockout",
+    "expected_context": "cds",
+    "minimum_candidates": 1
+  },
+  {
+    "id": "mouse-ko-myh7",
+    "species": "mouse",
+    "assembly": "mm10",
+    "mode": "CRISPR-KO",
+    "gene_id": "ENSMUSG00000053093",
+    "gene_symbol": "Myh7",
+    "strategy": "knockout",
+    "expected_context": "cds",
+    "minimum_candidates": 1
+  }
+]

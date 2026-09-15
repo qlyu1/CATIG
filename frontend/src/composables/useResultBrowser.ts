@@ -1,0 +1,115 @@
+import { onUnmounted, ref, shallowRef, watch } from 'vue'
+import { refDebounced } from '@vueuse/core'
+import { getApiErrorCode } from '@/api/http'
+import { exportResultCsv, getResultGene, getResultGenes } from '@/services/tasks'
+import type { GeneDesignResult, GeneResultPage, GeneResultRow, ResultGeneStatus } from '@/services/tasks'
+
+export function useResultBrowser(identity: () => { taskId: string; token: string }) {
+  const query = ref('')
+  const search = refDebounced(query, 250)
+  const status = ref<ResultGeneStatus>('all')
+  const page = ref(1)
+  const pageSize = ref(20)
+  const data = shallowRef<GeneResultPage | null>(null)
+  const loading = ref(false)
+  const error = ref<string | null>(null)
+  const activeGene = shallowRef<GeneResultRow | null>(null)
+  const detail = shallowRef<GeneDesignResult | null>(null)
+  const detailLoading = ref(false)
+  const detailError = ref<string | null>(null)
+  const exporting = ref(false)
+  const exportError = ref<string | null>(null)
+  let listController: AbortController | undefined
+  let detailController: AbortController | undefined
+  let exportController: AbortController | undefined
+  let disposed = false
+
+  function valid(controller: AbortController, taskId: string, token: string) {
+    return !disposed && !controller.signal.aborted && identity().taskId === taskId && identity().token === token
+  }
+
+  async function load() {
+    listController?.abort()
+    const controller = new AbortController()
+    listController = controller
+    const { taskId, token } = identity()
+    if (!taskId || !token) return
+    loading.value = true
+    error.value = null
+    try {
+      const result = await getResultGenes(taskId, token, { q: search.value, status: status.value, page: page.value, pageSize: pageSize.value }, controller.signal)
+      if (!valid(controller, taskId, token)) return
+      data.value = result
+    } catch (cause) {
+      if (valid(controller, taskId, token)) { error.value = getApiErrorCode(cause); data.value = null }
+    } finally {
+      if (valid(controller, taskId, token)) loading.value = false
+    }
+  }
+
+  function closeDetail() {
+    detailController?.abort()
+    activeGene.value = null
+    detail.value = null
+    detailError.value = null
+    detailLoading.value = false
+  }
+
+  async function openGene(row: GeneResultRow) {
+    closeDetail()
+    activeGene.value = row
+    if (row.status === 'skipped') return
+    const controller = new AbortController()
+    detailController = controller
+    const { taskId, token } = identity()
+    detailLoading.value = true
+    try {
+      const result = await getResultGene(taskId, token, row.gene_id, controller.signal)
+      if (valid(controller, taskId, token)) detail.value = result
+    } catch (cause) {
+      if (valid(controller, taskId, token)) detailError.value = getApiErrorCode(cause)
+    } finally {
+      if (valid(controller, taskId, token)) detailLoading.value = false
+    }
+  }
+
+  async function download(kind: 'genes' | 'guides', includeBackups = false) {
+    if (exporting.value) return
+    const { taskId, token } = identity()
+    const controller = new AbortController()
+    exportController = controller
+    exporting.value = true
+    exportError.value = null
+    try {
+      const blob = await exportResultCsv(taskId, token, kind, includeBackups, controller.signal)
+      if (!valid(controller, taskId, token)) return
+      const url = URL.createObjectURL(blob)
+      try {
+        const anchor = document.createElement('a')
+        anchor.href = url
+        anchor.download = `${taskId}-${kind === 'genes' ? 'gene_summary' : includeBackups ? 'guide_details_with_backups' : 'guide_details'}.csv`
+        anchor.click()
+      } finally { URL.revokeObjectURL(url) }
+    } catch (cause) {
+      if (valid(controller, taskId, token)) exportError.value = getApiErrorCode(cause)
+    } finally {
+      if (valid(controller, taskId, token)) exporting.value = false
+    }
+  }
+
+  function resetFilters() { query.value = ''; status.value = 'all'; page.value = 1 }
+  watch([search, status, pageSize], () => { page.value = 1 }, { flush: 'sync' })
+  watch([search, status, pageSize, page], () => { void load() })
+  watch([() => identity().taskId, () => identity().token], () => {
+    listController?.abort(); exportController?.abort(); closeDetail()
+    data.value = null; exporting.value = false; exportError.value = null
+    resetFilters()
+    void load()
+  }, { immediate: true })
+  onUnmounted(() => {
+    disposed = true
+    listController?.abort(); detailController?.abort(); exportController?.abort()
+  })
+  return { query, status, page, pageSize, data, loading, error, activeGene, detail, detailLoading, detailError,
+    exporting, exportError, load, openGene, closeDetail, download, resetFilters }
+}

@@ -323,16 +323,85 @@ VIVO_SGRNA_IMAGE_TAG=latest
 
 ```bash
 docker login crpi-d7tubu0e345ls62u.cn-chengdu.personal.cr.aliyuncs.com
-docker compose --env-file .env -f deploy/compose.yml config --quiet
-docker compose --env-file .env -f deploy/compose.yml config --images
-docker compose --env-file .env -f deploy/compose.yml pull
-docker compose --env-file .env -f deploy/compose.yml up -d
-docker compose --env-file .env -f deploy/compose.yml ps
+make deploy
 ```
 
 `--env-file .env` 显式提供 Compose 镜像、标签和端口变量；服务内的 `env_file` 用于容器环境注入，两者用途不同。已导出的同名 Shell 变量优先于 `.env`，因此启动前使用 `config --images` 核对解析后的镜像地址。
 
-更新在维护窗口进行，先等待运行中的任务结束，再修改 `.env` 中的版本标签并执行上述 `pull`、`up -d` 和 `ps`。继续使用 `latest` 时也先执行 `pull`，确保使用仓库中的新镜像。本机构建后直接部署时可跳过拉取，但镜像地址和标签必须与构建输出一致。
+更新在维护窗口进行，先等待运行中的任务结束，再修改 `.env` 中的版本标签并执行 `make deploy`。该命令先校验配置、拉取镜像，成功后才启动服务并显示状态。继续使用 `latest` 时同样会先拉取镜像。本机构建后可执行 `make up`，镜像地址和标签须与构建输出一致。
+
+### Make 部署命令
+
+需要安装 Make、Docker Engine 和 Docker Compose v2。根目录 `Makefile` 复用 `scripts/build.sh` 构建镜像，复用正式 `deploy/compose.yml` 部署服务；不运行开发服务。部署命令读取根目录 `.env`，构建命令沿用脚本参数和 Shell 环境配置，不自动读取 `.env`。直接执行 `make` 或 `make help` 查看帮助。
+
+```bash
+make build
+```
+
+构建前后端生产镜像，默认标签 `latest`、平台 `linux/amd64`，不推送、不启动服务。构建机需要项目源码及原生算法编译所需的参考源码。
+
+```bash
+make build BUILD_ARGS="--tag 2026.09.15 --platform linux/amd64 --no-cache"
+```
+
+`BUILD_ARGS` 原样传给 `build.sh`；此例指定标签、目标平台并禁用构建缓存。完整参数见 [`build.sh`](#buildsh)。
+
+```bash
+make push BUILD_ARGS="--tag 2026.09.15 --platform linux/amd64"
+```
+
+重新执行镜像构建，两份镜像均构建成功后推送；构建缓存仍会复用。执行前登录镜像仓库，完成后将输出的镜像地址和标签同步到部署 `.env`。`make deploy` 仍只拉取并启动已发布镜像，不触发构建。
+
+```bash
+make check
+```
+
+校验 Compose 配置并显示最终镜像地址，不输出环境变量和密码，不启动容器。
+
+```bash
+make pull
+```
+
+拉取已发布镜像，不重启服务。
+
+```bash
+make up
+```
+
+启动服务或应用配置变更，不构建镜像；镜像在本机不存在时，Compose 可能自动拉取。配置变更可能重新创建容器。
+
+```bash
+make deploy SERVICES="api worker"
+```
+
+仅部署后端 API 和 Worker。省略 `SERVICES` 时部署全部服务；`SERVICES` 接受 `api`、`worker`、`frontend`，Compose 保留服务间的依赖关系。
+
+```bash
+make ps
+make logs SERVICES=worker
+```
+
+查看服务状态，或持续查看 Worker 最近 100 行日志。省略 `SERVICES` 时查看全部服务，`Ctrl+C` 退出日志查看。
+
+```bash
+make admin ADMIN_USER=moryu
+```
+
+在 API 启动并完成数据库迁移后创建管理员，交互式输入密码；`ADMIN_USER` 默认为 `admin`。
+
+```bash
+make stop SERVICES="api worker"
+```
+
+停止指定服务并保留容器，省略 `SERVICES` 时停止全部服务。运行中的计算会被中断，恢复服务使用 `make up`。
+
+```bash
+make down
+```
+
+停止并移除整个正式项目的容器和网络，保留宿主机 `runtime/` 和参考数据。此命令作用于整个项目，不使用 `SERVICES` 筛选，也不删除镜像或数据卷。
+
+### Docker 开发联调
 
 本地 Docker 联调使用包含源码挂载和热更新的 `deploy/compose.build.yml`：
 
@@ -347,13 +416,6 @@ docker compose -f deploy/compose.build.yml exec api vivo-sgrna-admin create admi
 ```
 
 此命令在开发数据库中创建管理员，不影响正式账号。
-
-管理员账户需在 API migration 完成后显式创建：
-
-```bash
-docker compose --env-file .env -f deploy/compose.yml exec api \
-  vivo-sgrna-admin create admin
-```
 
 正式 Compose 将 `reference-data/` 以只读卷挂载，将 SQLite 和任务产物写入 `runtime/`。每个服务的容器日志按单文件 10 MB、保留 3 个文件轮转。Nginx、升级回退、备份恢复和安全要求见 [部署规范](docs/deployment.md)。
 

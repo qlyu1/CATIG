@@ -9,6 +9,7 @@ Docker 部署目录可放在 `/srv/vivo-sgrna`，最小运行结构如下：
 ```text
 /srv/vivo-sgrna/
 ├── .env                     # 部署配置
+├── Makefile                 # 部署操作入口
 ├── deploy/compose.yml       # 正式服务定义
 ├── reference-data/          # 只读正式资源，由 resources.json 管理
 └── runtime/                 # SQLite、任务产物和 Worker 心跳
@@ -28,7 +29,7 @@ Design Worker 使用与平台匹配的 CRISPRitz 种子索引加速程序。Dock
 2. 按下方“准备参考数据”流程构建并校验正式 `reference-data/`。
 3. 在构建机按根目录 [README.md](../README.md#buildsh) 构建并发布后端、前端镜像，部署机登录 Registry。
 4. 复制 `.env.example` 为部署环境配置，使用密钥管理系统注入 `VIVO_SGRNA_TASK_TOKEN_SECRET`，设置完整镜像地址，并将 `VIVO_SGRNA_IMAGE_TAG` 设置为已发布的版本。
-5. 按根目录 [README.md](../README.md#docker-运行) 校验镜像配置、拉取镜像，使用 `deploy/compose.yml` 启动 API、Worker 和前端服务；API 容器会执行 Alembic migration。
+5. 按根目录 [README.md](../README.md#docker-运行) 执行 `make deploy`，校验配置、拉取镜像并启动服务；Makefile 复用 `deploy/compose.yml`，API 容器会执行 Alembic migration。部署机需安装 Make。
 6. 检查 `/api/v1/health/live`、`/api/v1/health/ready`；生产 readiness 要求 Worker 心跳有效。
 7. 宿主机 Nginx 场景安装 `deploy/nginx/vivo-sgrna.conf`，配置域名和 TLS，并执行 `nginx -t` 后 reload。
 

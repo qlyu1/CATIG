@@ -24,6 +24,7 @@ const props = defineProps<{
 
 const emit = defineEmits<{
   updateText: [value: string]
+  loadExampleGenes: []
   resolve: []
   upload: [file: File]
   cancel: []
@@ -95,6 +96,17 @@ const selection = computed(() => geneSelectionSummary(props.resolution?.results 
           :placeholder="$t('design.targets.placeholder')"
           @update:value="emit('updateText', $event)"
         />
+        <div class="target-input-actions">
+          <NButton
+            size="small"
+            secondary
+            :disabled="props.busyAction !== null"
+            @click="emit('loadExampleGenes')"
+          >
+            {{ $t('design.targets.loadExampleGenes') }}
+          </NButton>
+          <span class="target-input-count">{{ $t('design.targets.tableTotal', { count: total }) }}</span>
+        </div>
       </div>
       <div class="target-entry-upload">
         <div class="target-input-heading">
@@ -153,7 +165,6 @@ const selection = computed(() => geneSelectionSummary(props.resolution?.results 
       </div>
     </div>
     <div class="input-meta">
-      <span>{{ $t('design.targets.tableTotal', { count: total }) }}</span>
       <span>{{ $t('design.targets.deduplicateNote') }}</span>
     </div>
 

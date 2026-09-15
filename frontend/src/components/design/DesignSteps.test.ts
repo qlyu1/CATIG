@@ -1,14 +1,17 @@
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
-import { NButton, NInput, NUpload, NUploadDragger } from 'naive-ui'
+import { NButton, NInput, NInputNumber, NUpload, NUploadDragger } from 'naive-ui'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createI18n } from 'vue-i18n'
 
 import en from '@/i18n/locales/en-US'
 import zh from '@/i18n/locales/zh-CN'
+import { designCapabilities } from '@/test/designCapabilities'
 import type { DesignPreflightResponse, DesignSpecification, GeneResolveResponse, StrategyDraft } from '@/types/design'
 import ReviewStep from './ReviewStep.vue'
 import StrategyStep from './StrategyStep.vue'
 import TargetsStep from './TargetsStep.vue'
+import ExperimentStep from './ExperimentStep.vue'
+import SkippedTargetsNotice from '@/components/common/SkippedTargetsNotice.vue'
 
 enableAutoUnmount(afterEach)
 
@@ -91,7 +94,7 @@ describe.each(['zh-CN', 'en-US'] as const)('Design steps in %s', locale => {
     if (specification.strategy.kind !== 'regulatory') throw new Error('Expected regulatory strategy')
     specification.strategy.matched_sample_ids = matchedIds
     const { wrapper, t } = mountReview(specification)
-    expect(wrapper.get('.review-ready').text()).toContain(t('design.review.readyDescription'))
+    expect(wrapper.get('.review-ready').text()).toBe(t('design.review.readyTitle'))
     expect(wrapper.find('.review-limitations').exists()).toBe(false)
     const sample = wrapper.findAll('.review-definition-list > div')
       .find(item => item.get('dt').text() === t('design.review.matchedSampleIds'))!
@@ -105,8 +108,10 @@ describe.each(['zh-CN', 'en-US'] as const)('Design steps in %s', locale => {
     specification.strategy.matched_sample_ids = ['sample-1', 'sample-2']
     specification.acknowledged_warnings = ['GENERIC_TSS_FALLBACK']
     const { wrapper, t } = mountReview(specification)
-    expect(wrapper.get('.review-ready').text()).toContain(t('design.review.readyDescriptionWithWarnings', { count: 1 }))
+    expect(wrapper.get('.review-ready').text()).toBe(t('design.review.readyTitle'))
     expect(wrapper.get('.review-limitations').text()).toContain(t('design.review.limitationsConfirmed', { count: 1 }))
+    expect(wrapper.get('.review-limitations').text()).toContain(t('design.strategy.findings.GENERIC_TSS_FALLBACK.title'))
+    expect(wrapper.get('.review-limitations').element.closest('details')).toBeNull()
     expect(wrapper.get('.review-columns').text()).toContain(t('design.review.specifiedSamples', { count: 2 }))
     expect(wrapper.get('.review-columns').text()).not.toContain(t('design.review.allContextSamples'))
   })
@@ -119,11 +124,147 @@ describe.each(['zh-CN', 'en-US'] as const)('Design steps in %s', locale => {
     const original = JSON.stringify(specification)
     const { wrapper, t } = mountReview(specification)
     expect(wrapper.get('.review-columns').text()).not.toContain(t('design.review.expressionThreshold'))
+    expect(wrapper.get('.review-columns').text()).not.toContain(t('design.review.allowFallback'))
     expect(wrapper.get('.review-columns').text()).toContain(t('design.strategy.customTssBed'))
     const submit = wrapper.findAllComponents(NButton).find(button => button.text() === t('design.actions.submitTask'))!
     await submit.trigger('click')
     expect(wrapper.emitted('submit')).toHaveLength(1)
     expect(JSON.stringify(specification)).toBe(original)
+  })
+
+  it('groups task scale and keeps expiry visible while configuration details start collapsed', async () => {
+    const specification = reviewSpecification()
+    specification.experiment.algorithm_profile = { id: 'test-profile', version: '2.0' }
+    const { wrapper, t } = mountReview(specification)
+    const summary = wrapper.get('.review-summary')
+    expect(summary.findAll('dd').map(item => item.text())).toEqual(['Review task', '1', '6'])
+    const details = wrapper.get<HTMLDetailsElement>('.specification-details')
+    expect(details.element.open).toBe(false)
+    expect(details.find('pre').exists()).toBe(false)
+    expect(details.get('summary').text()).toBe(t('design.review.configurationDetails'))
+    expect(details.text()).toContain('test-profile · 2.0')
+    expect(details.text()).toContain(specification.preflight.reference_release_id)
+    expect(details.text()).toContain(t('design.review.specificationVersion'))
+    expect(wrapper.get('.review-columns').text()).not.toContain('human:test')
+    const expiry = wrapper.get('.review-expiration time')
+    expect(expiry.attributes('datetime')).toBe(specification.preflight.expires_at)
+    expect(expiry.element.closest('details')).toBeNull()
+    details.element.open = true
+    await details.trigger('toggle')
+    expect(JSON.parse(details.get('pre').text())).toEqual(specification)
+  })
+
+  it.each([undefined, '', '   ', 'Test context', '  Test context  '])('omits an empty or duplicate cell label: %s', async cellType => {
+    const specification = reviewSpecification()
+    if (specification.strategy.kind !== 'regulatory') throw new Error('Expected regulatory strategy')
+    specification.strategy.cell_type = cellType
+    const { wrapper, t } = mountReview(specification)
+    await wrapper.setProps({ contextLabel: '  Test context  ' })
+    expect(wrapper.get('.review-columns').text()).not.toContain(t('design.review.cellType'))
+    expect(wrapper.get('.review-columns').text().match(/Test context/g)).toHaveLength(1)
+  })
+
+  it('preserves a distinct cell label and falls back to the context ID when its name is missing', async () => {
+    const specification = reviewSpecification()
+    if (specification.strategy.kind !== 'regulatory') throw new Error('Expected regulatory strategy')
+    specification.strategy.cell_type = '  Custom cell label  '
+    const original = JSON.stringify(specification)
+    const { wrapper, t } = mountReview(specification)
+    expect(wrapper.get('.review-columns').text()).toContain(t('design.review.cellType'))
+    expect(wrapper.get('.review-columns').text()).toContain('Custom cell label')
+    await wrapper.setProps({ contextLabel: '   ' })
+    expect(wrapper.get('.review-columns').text()).toContain('human:test')
+    expect(JSON.stringify(specification)).toBe(original)
+  })
+
+  it('labels the optional completion email, emits edits and clearing, and disables it while submitting', async () => {
+    const { wrapper, t } = mountReview(reviewSpecification())
+    const email = wrapper.get('.review-notification').getComponent(NInput)
+    expect(wrapper.get('.review-notification').text()).toContain(t('design.review.notificationEmail'))
+    expect(email.get('input').attributes('type')).toBe('email')
+    expect(email.get('input').attributes('placeholder')).toBe('name@example.org')
+    await email.get('input').setValue('scientist@example.org')
+    expect(wrapper.emitted('updateNotificationEmail')?.at(-1)).toEqual(['scientist@example.org'])
+    await wrapper.setProps({ notificationEmail: 'scientist@example.org' })
+    expect(email.get<HTMLInputElement>('input').element.value).toBe('scientist@example.org')
+    await email.trigger('mouseenter')
+    await email.get('.n-base-clear__clear').trigger('click')
+    expect(wrapper.emitted('updateNotificationEmail')?.at(-1)).toEqual([''])
+    await wrapper.setProps({ busyAction: 'submitting', canSubmit: false })
+    expect(email.get<HTMLInputElement>('input').element.disabled).toBe(true)
+    const buttons = wrapper.findAllComponents(NButton)
+    expect(buttons.every(button => button.props('disabled'))).toBe(true)
+    expect(buttons.find(button => button.text() === t('design.actions.submitTask'))?.props('loading')).toBe(true)
+  })
+
+  it('preserves submission gating, save failures, and errors', async () => {
+    const { wrapper, t } = mountReview(reviewSpecification())
+    await wrapper.setProps({ canSubmit: false, saveStatus: 'failed', errorCode: 'SAVE_FAILED' })
+    const submit = wrapper.findAllComponents(NButton).find(button => button.text() === t('design.actions.submitTask'))!
+    expect(submit.props('disabled')).toBe(true)
+    await submit.trigger('click')
+    expect(wrapper.emitted('submit')).toBeUndefined()
+    expect(wrapper.text()).toContain(t('design.review.saveRequired'))
+    expect(wrapper.text()).toContain(t('design.errorWithCode', { code: 'SAVE_FAILED' }))
+    const back = wrapper.findAllComponents(NButton).find(button => button.text() === t('design.actions.back'))!
+    await back.trigger('click')
+    expect(wrapper.emitted('back')).toHaveLength(1)
+  })
+
+  it('bounds the gene list at twelve entries while preserving the complete specification', async () => {
+    const specification = reviewSpecification()
+    specification.targets = Array.from({ length: 40 }, (_, index) => ({
+      ...candidate, gene_id: `test_gene_${index}`, gene_symbol: `GENE_${index}`,
+    }))
+    const { wrapper, t } = mountReview(specification)
+    expect(wrapper.findAll('.review-target-list > div')).toHaveLength(12)
+    expect(wrapper.get('.review-target-list').text()).toContain(t('design.review.moreTargets', { count: 28 }))
+    expect(wrapper.get('.review-target-list').text()).not.toContain('GENE_12')
+    expect(wrapper.get('.review-summary').findAll('dd').map(item => item.text())).toEqual(['Review task', '40', '240'])
+    const details = wrapper.get<HTMLDetailsElement>('.specification-details')
+    details.element.open = true
+    await details.trigger('toggle')
+    expect(JSON.parse(wrapper.get('.specification-details pre').text()).targets).toHaveLength(40)
+  })
+
+  it('retains mouse knockout parameters without regulatory context fields', () => {
+    const specification = reviewSpecification()
+    specification.organism = { species: 'mouse', assembly: 'mm10' }
+    specification.experiment.mode = 'CRISPRko'
+    specification.strategy = { kind: 'knockout', transcript_policy: 'canonical_preferred', target_region: 'coding_sequence', avoid_last_exon: true }
+    const { wrapper, t } = mountReview(specification)
+    const parameters = wrapper.get('.review-columns')
+    expect(parameters.text()).toContain(`${t('design.review.species.mouse')} · mm10`)
+    expect(parameters.text()).toContain(t('design.review.policy.canonical_preferred'))
+    expect(parameters.text()).toContain(t('design.review.codingSequence'))
+    expect(parameters.text()).toContain(t('design.review.avoided'))
+    expect(parameters.text()).not.toContain(t('design.review.expressionContext'))
+    expect(wrapper.get('.specification-details').text()).not.toContain(t('design.review.contextId'))
+  })
+
+  it.each([true, false])('uses enabled/disabled labels for regulatory options: %s', enabled => {
+    const specification = reviewSpecification()
+    if (specification.strategy.kind !== 'regulatory') throw new Error('Expected regulatory strategy')
+    specification.strategy.allow_tss_fallback = enabled
+    specification.strategy.include_alternative_tss = enabled
+    const { wrapper, t } = mountReview(specification)
+    for (const key of ['allowFallback', 'includeAlternativeTss']) {
+      const option = wrapper.findAll('.review-columns .review-definition-list > div')
+        .find(item => item.get('dt').text() === t(`design.review.${key}`))!
+      expect(option.get('dd').text()).toBe(t(`design.review.${enabled ? 'enabled' : 'disabled'}`))
+    }
+  })
+
+  it('keeps skipped-target notices visible outside configuration details', () => {
+    const specification = reviewSpecification()
+    specification.skipped_targets = [{ gene_id: 'skipped_gene', gene_symbol: 'SKIPPED', issue_code: 'NO_ACTIVE_TSS' }]
+    const { wrapper, t } = mountReview(specification)
+    const skipped = wrapper.getComponent(SkippedTargetsNotice)
+    expect(skipped.props('targets')).toEqual(specification.skipped_targets)
+    expect(skipped.props('planned')).toBe(true)
+    expect(skipped.text()).toContain(t('design.skipped.planned', { count: 1 }))
+    expect(skipped.element.closest('details')).toBeNull()
+    expect(wrapper.get('.review-summary').findAll('dd').map(item => item.text())).toEqual(['Review task', '1', '6'])
   })
 
   function mountTargets(resolution: GeneResolveResponse | null = null, ready = false) {
@@ -137,6 +278,35 @@ describe.each(['zh-CN', 'en-US'] as const)('Design steps in %s', locale => {
     })
     return { wrapper, t: i18n.global.t }
   }
+
+  it('loads gene examples below the editor without submitting and disables the action while busy', async () => {
+    const { wrapper, t } = mountTargets()
+    const button = wrapper.get('.target-input-actions').getComponent(NButton)
+    expect(button.text()).toBe(t('design.targets.loadExampleGenes'))
+    expect(wrapper.get('.target-input-actions .target-input-count').text()).toBe(t('design.targets.tableTotal', { count: 1 }))
+    expect(wrapper.get('.input-meta').text()).not.toContain(t('design.targets.tableTotal', { count: 1 }))
+    expect(wrapper.get('.target-entry-editor').findComponent(NInput).exists()).toBe(true)
+    await button.trigger('click')
+    expect(wrapper.emitted('loadExampleGenes')).toEqual([[]])
+    expect(wrapper.emitted('resolve')).toBeUndefined()
+    await wrapper.setProps({ busyAction: 'resolving' })
+    expect(button.props('disabled')).toBe(true)
+    await button.trigger('click')
+    expect(wrapper.emitted('loadExampleGenes')).toHaveLength(1)
+  })
+
+  it('does not render the configuration examples in the first step', () => {
+    const i18n = translations()
+    const wrapper = mount(ExperimentStep, {
+      props: {
+        model: { projectName: 'Project', species: 'human', assembly: 'hg38', mode: 'CRISPRi', guidesPerGene: 6 },
+        capabilities: designCapabilities, ready: true,
+      },
+      global: { plugins: [i18n] },
+    })
+    expect(wrapper.find('.example-picker').exists()).toBe(false)
+    expect(wrapper.text()).not.toContain(i18n.global.t('design.examples.title'))
+  })
 
   it('uploads the original file immediately without parsing it into the editor', async () => {
     const { wrapper } = mountTargets()
@@ -314,6 +484,33 @@ describe.each(['zh-CN', 'en-US'] as const)('Design steps in %s', locale => {
     expect(wrapper.get('.resolution-status__trigger').attributes('aria-label')).toContain(t('design.targets.editToResolve'))
     expect(wrapper.text()).not.toContain(t('design.targets.editToResolve'))
     expect(wrapper.find('.candidate-data').exists()).toBe(false)
+  })
+
+  it('shows accessible activity threshold descriptions without changing the parameter values', async () => {
+    const i18n = translations()
+    const wrapper = mount(StrategyStep, {
+      props: {
+        model: strategy, mode: 'CRISPRi', species: 'human', preflight: null,
+        warningsAcknowledged: false, ready: false, busyAction: null, errorCode: null,
+      },
+      global: {
+        plugins: [i18n],
+        stubs: { ExpressionContextSelector: true, RegulatoryAdvancedSettings: true },
+      },
+    })
+    const descriptions = wrapper.findAll('.strategy-field-help')
+    expect(descriptions.map(item => item.text())).toEqual([
+      i18n.global.t('design.strategy.minimumCageActivityHelp'),
+      i18n.global.t('design.strategy.detectionFractionHelp'),
+    ])
+    const inputs = wrapper.findAllComponents(NInputNumber)
+    expect(inputs.map(input => input.props('value'))).toEqual([1, 0.5])
+    for (const [index, description] of descriptions.entries()) {
+      expect(inputs[index]!.get('input').attributes('aria-describedby')).toBe(description.attributes('id'))
+    }
+    expect(wrapper.emitted('update')).toBeUndefined()
+    await wrapper.setProps({ mode: 'CRISPR-KO' })
+    expect(wrapper.find('.strategy-field-help').exists()).toBe(false)
   })
 
   it('moves emphasis from checking to continuing without bypassing warning acknowledgement', async () => {

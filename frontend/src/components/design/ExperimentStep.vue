@@ -3,22 +3,18 @@ import type { DeepReadonly } from 'vue'
 import { computed } from 'vue'
 import { NButton, NCollapse, NCollapseItem, NFormItem, NInput, NInputNumber, NSelect, NTag } from 'naive-ui'
 
-import DesignExamplePicker from '@/components/design/DesignExamplePicker.vue'
 import type { Capabilities } from '@/services/capabilities'
-import type { BusyAction, CrisprMode, ExperimentDraft, Species } from '@/types/design'
+import type { CrisprMode, ExperimentDraft, Species } from '@/types/design'
 
 const props = defineProps<{
   model: DeepReadonly<ExperimentDraft>
   capabilities: DeepReadonly<Capabilities> | null
   ready: boolean
-  busyAction: BusyAction
-  hasDraftContent: boolean
 }>()
 
 const emit = defineEmits<{
   update: [patch: Partial<ExperimentDraft>]
   continue: []
-  loadExample: [exampleId: string]
 }>()
 
 const speciesOptions = computed(() =>
@@ -46,13 +42,6 @@ const modeOptions = computed(() =>
         <p>{{ $t('design.experiment.description') }}</p>
       </div>
     </header>
-
-    <DesignExamplePicker
-      :capabilities="props.capabilities"
-      :busy-action="props.busyAction"
-      :has-draft-content="props.hasDraftContent"
-      @load="emit('loadExample', $event)"
-    />
 
     <div class="form-grid">
       <NFormItem

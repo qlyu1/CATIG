@@ -2,7 +2,7 @@ import { enableAutoUnmount, mount } from '@vue/test-utils'
 import { defineComponent, reactive } from 'vue'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { DESIGN_EXAMPLES } from '@/constants/designExamples'
+import { DESIGN_EXAMPLES, EXAMPLE_GENES } from '@/constants/designExamples'
 import { designCapabilities } from '@/test/designCapabilities'
 import type { PersistedDesignDraft } from '@/types/design'
 import { useDesignWorkspace } from './useDesignWorkspace'
@@ -36,6 +36,36 @@ describe('Design workspace initialization and examples', () => {
     mocks.readDraft.mockResolvedValue(undefined)
     mocks.replace.mockImplementation(async ({ query }) => { mocks.route.query = query })
     mocks.saveDraft.mockResolvedValue(undefined)
+  })
+
+  it.each(['human', 'mouse'] as const)('loads only the %s gene list without resolving or changing configuration', async species => {
+    const w = await setup()
+    w.updateExperiment({ species, projectName: 'My project', mode: 'CRISPR-KO', guidesPerGene: 3 })
+    w.updateTargetText('EXISTING_INPUT')
+    const experiment = JSON.stringify(w.draft.experiment)
+    const strategy = JSON.stringify(w.draft.strategy)
+    const step = w.currentStep.value
+
+    w.loadExampleGenes()
+
+    expect(w.draft.targetText).toBe(EXAMPLE_GENES[species].join('\n'))
+    expect(w.normalizedTargetInputs.value).toHaveLength(4)
+    expect(JSON.stringify(w.draft.experiment)).toBe(experiment)
+    expect(JSON.stringify(w.draft.strategy)).toBe(strategy)
+    expect(w.currentStep.value).toBe(step)
+    expect(mocks.resolve).not.toHaveBeenCalled()
+    expect(mocks.preflight).not.toHaveBeenCalled()
+  })
+
+  it('uses the newly selected organism for subsequent example loads', async () => {
+    const w = await setup()
+    w.loadExampleGenes()
+    expect(w.draft.targetText).toContain('TP53')
+    w.updateExperiment({ species: 'mouse' })
+    w.loadExampleGenes()
+    expect(w.draft.targetText).toContain('Trp53')
+    expect(w.draft.targetText).not.toContain('TP53')
+    expect(mocks.resolve).not.toHaveBeenCalled()
   })
 
   it('merges protein and gene inputs that resolve to the same gene before preflight', async () => {

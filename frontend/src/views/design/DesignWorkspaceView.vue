@@ -77,10 +77,7 @@ function go(step: DesignStep): void {
         :model="workspace.draft.experiment"
         :capabilities="workspace.capabilities.value"
         :ready="workspace.experimentReady.value"
-        :busy-action="workspace.busyAction.value"
-        :has-draft-content="workspace.hasDraftContent.value"
         @update="workspace.updateExperiment"
-        @load-example="workspace.loadExample"
         @continue="go('targets')"
       />
 
@@ -96,6 +93,7 @@ function go(step: DesignStep): void {
         :busy-action="workspace.busyAction.value"
         :error-code="workspace.errorCode.value"
         @update-text="workspace.updateTargetText"
+        @load-example-genes="workspace.loadExampleGenes"
         @resolve="workspace.resolveTargets()"
         @upload="workspace.uploadTargets"
         @cancel="workspace.cancelResolution"

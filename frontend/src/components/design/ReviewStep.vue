@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { DeepReadonly } from 'vue'
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import { NAlert, NButton, NFormItem, NInput, NTag } from 'naive-ui'
 import { useI18n } from 'vue-i18n'
 
@@ -26,6 +26,7 @@ const emit = defineEmits<{
 }>()
 
 const specificationJson = computed(() => JSON.stringify(props.specification, null, 2))
+const configurationExpanded = ref(false)
 const visibleTargets = computed(() => props.specification?.targets.slice(0, 12) ?? [])
 const hiddenTargetCount = computed(
   () => Math.max((props.specification?.targets.length ?? 0) - visibleTargets.value.length, 0),
@@ -42,9 +43,15 @@ const plannedGuideCount = computed(
     (props.specification?.targets.length ?? 0) *
     (props.specification?.experiment.guides_per_gene ?? 0),
 )
-const readyTargetCount = computed(
-  () => props.preflight?.targets.filter((target) => target.readiness === 'ready').length ?? 0,
-)
+const contextName = computed(() => {
+  const strategy = props.specification?.strategy
+  return strategy?.kind === 'regulatory' ? props.contextLabel.trim() || strategy.context_id : ''
+})
+const distinctCellType = computed(() => {
+  const strategy = props.specification?.strategy
+  const cellType = strategy?.kind === 'regulatory' ? strategy.cell_type?.trim() : ''
+  return cellType && cellType !== contextName.value ? cellType : ''
+})
 const selectedEvidenceCount = computed(
   () => props.preflight?.targets.reduce((total, target) => total + target.selected_count, 0) ?? 0,
 )
@@ -63,7 +70,7 @@ function warningLabel(code: string): string {
 </script>
 
 <template>
-  <section class="step-panel">
+  <section class="step-panel review-panel">
     <header class="step-header">
       <div class="step-title-row">
         <span class="step-badge">{{ $t('design.stepLabel', { index: '04' }) }}</span>
@@ -78,40 +85,27 @@ function warningLabel(code: string): string {
         :bordered="false"
         :title="$t('design.review.readyTitle')"
         class="review-ready"
-      >
-        {{ acknowledgedWarningCount
-          ? $t('design.review.readyDescriptionWithWarnings', { count: acknowledgedWarningCount })
-          : $t('design.review.readyDescription') }}
-      </NAlert>
+      />
 
-      <div class="review-metrics">
-        <article class="review-metric--project">
-          <span>{{ $t('design.review.project') }}</span>
-          <strong>{{ props.specification.project.name }}</strong>
-          <small>{{ $t('design.review.specificationVersion', { version: props.specification.schema_version }) }}</small>
-        </article>
-        <article>
-          <span>{{ $t('design.review.targets') }}</span>
-          <strong>{{ readyTargetCount }} / {{ props.specification.targets.length }}</strong>
-          <small>{{ $t('design.review.targetsReady') }}</small>
-        </article>
-        <article>
-          <span>{{ $t('design.review.designScale') }}</span>
-          <strong>{{ plannedGuideCount }}</strong>
-          <small>{{ $t('design.review.plannedGuides') }}</small>
-        </article>
-        <article>
-          <span>{{ $t('design.review.evidence') }}</span>
-          <strong>{{ selectedEvidenceCount }}</strong>
-          <small>{{ $t('design.review.selectedEvidence') }}</small>
-        </article>
-      </div>
+      <dl class="review-summary">
+        <div class="review-summary__project">
+          <dt>{{ $t('design.review.project') }}</dt>
+          <dd>{{ props.specification.project.name }}</dd>
+        </div>
+        <div>
+          <dt>{{ $t('design.review.targets') }}</dt>
+          <dd>{{ props.specification.targets.length }}</dd>
+        </div>
+        <div>
+          <dt>{{ $t('design.review.plannedGuides') }}</dt>
+          <dd>{{ plannedGuideCount }}</dd>
+        </div>
+      </dl>
 
       <div class="review-columns">
         <section class="review-section">
           <header>
             <h2>{{ $t('design.review.experiment') }}</h2>
-            <span>{{ $t('design.review.experimentHelp') }}</span>
           </header>
           <dl class="review-definition-list">
             <div>
@@ -136,7 +130,6 @@ function warningLabel(code: string): string {
         <section class="review-section">
           <header>
             <h2>{{ $t('design.review.strategy') }}</h2>
-            <span>{{ $t('design.review.strategyHelp') }}</span>
           </header>
           <dl
             v-if="props.specification.strategy.kind === 'regulatory'"
@@ -144,14 +137,14 @@ function warningLabel(code: string): string {
           >
             <div class="review-definition-list__span-two">
               <dt>{{ $t('design.review.expressionContext') }}</dt>
-              <dd class="review-context">
-                <strong>{{ props.contextLabel || props.specification.strategy.context_id }}</strong>
-                <code v-if="props.contextLabel">{{ props.specification.strategy.context_id }}</code>
-              </dd>
+              <dd>{{ contextName }}</dd>
             </div>
-            <div class="review-definition-list__span-two">
+            <div
+              v-if="distinctCellType"
+              class="review-definition-list__span-two"
+            >
               <dt>{{ $t('design.review.cellType') }}</dt>
-              <dd>{{ props.specification.strategy.cell_type || props.contextLabel || '—' }}</dd>
+              <dd>{{ distinctCellType }}</dd>
             </div>
             <div>
               <dt>{{ $t('design.review.tssPolicy') }}</dt>
@@ -174,12 +167,12 @@ function warningLabel(code: string): string {
               </dd>
             </div>
             <div v-if="props.specification.strategy.tss_policy !== 'user_defined_tss'">
-              <dt>{{ $t('tss.allowFallback') }}</dt>
-              <dd>{{ props.specification.strategy.allow_tss_fallback ? $t('design.review.included') : $t('design.review.avoided') }}</dd>
+              <dt>{{ $t('design.review.allowFallback') }}</dt>
+              <dd>{{ props.specification.strategy.allow_tss_fallback ? $t('design.review.enabled') : $t('design.review.disabled') }}</dd>
             </div>
             <div>
               <dt>{{ $t('design.review.includeAlternativeTss') }}</dt>
-              <dd>{{ props.specification.strategy.include_alternative_tss ? $t('design.review.included') : $t('design.review.avoided') }}</dd>
+              <dd>{{ props.specification.strategy.include_alternative_tss ? $t('design.review.enabled') : $t('design.review.disabled') }}</dd>
             </div>
             <div
               v-if="props.specification.strategy.custom_tss_bed"
@@ -211,7 +204,6 @@ function warningLabel(code: string): string {
       <section class="review-section review-targets">
         <header>
           <h2>{{ $t('design.review.targetList') }}</h2>
-          <span>{{ $t('design.review.targetListHelp') }}</span>
         </header>
         <div class="review-target-list">
           <div
@@ -231,31 +223,6 @@ function warningLabel(code: string): string {
         :targets="props.specification.skipped_targets ?? []"
         planned
       />
-
-      <section class="review-section reproducibility-snapshot">
-        <header>
-          <h2>{{ $t('design.review.reproducibility') }}</h2>
-          <span>{{ $t('design.review.reproducibilityHelp') }}</span>
-        </header>
-        <div class="snapshot-grid">
-          <div>
-            <span>{{ $t('design.review.algorithmProfile') }}</span>
-            <code>
-              {{ props.specification.experiment.algorithm_profile?.id ?? '—' }}
-              ·
-              {{ props.specification.experiment.algorithm_profile?.version ?? '—' }}
-            </code>
-          </div>
-          <div>
-            <span>{{ $t('design.review.reference') }}</span>
-            <code>{{ props.specification.preflight.reference_release_id }}</code>
-          </div>
-          <div>
-            <span>{{ $t('design.review.preflightValidUntil') }}</span>
-            <code>{{ formatExpiration(props.specification.preflight.expires_at) }}</code>
-          </div>
-        </div>
-      </section>
 
       <div
         v-if="acknowledgedWarningCount"
@@ -278,17 +245,47 @@ function warningLabel(code: string): string {
         </div>
       </div>
 
-      <details class="specification-details">
-        <summary>{{ $t('design.review.viewSpecification') }}</summary>
-        <p>{{ $t('design.review.specificationHelp') }}</p>
-        <pre>{{ specificationJson }}</pre>
+      <details
+        class="specification-details"
+        @toggle="configurationExpanded = ($event.target as HTMLDetailsElement).open"
+      >
+        <summary>{{ $t('design.review.configurationDetails') }}</summary>
+        <dl class="review-definition-list">
+          <div>
+            <dt>{{ $t('design.review.specificationVersion') }}</dt>
+            <dd>{{ props.specification.schema_version }}</dd>
+          </div>
+          <div>
+            <dt>{{ $t('design.review.algorithmProfile') }}</dt>
+            <dd>
+              {{ props.specification.experiment.algorithm_profile?.id ?? '—' }}
+              ·
+              {{ props.specification.experiment.algorithm_profile?.version ?? '—' }}
+            </dd>
+          </div>
+          <div>
+            <dt>{{ $t('design.review.reference') }}</dt>
+            <dd>{{ props.specification.preflight.reference_release_id }}</dd>
+          </div>
+          <div v-if="props.specification.strategy.kind === 'regulatory'">
+            <dt>{{ $t('design.review.contextId') }}</dt>
+            <dd>{{ props.specification.strategy.context_id }}</dd>
+          </div>
+          <div>
+            <dt>{{ $t('design.review.evidence') }}</dt>
+            <dd>{{ selectedEvidenceCount }}</dd>
+          </div>
+        </dl>
+        <h3>{{ $t('design.review.rawConfiguration') }}</h3>
+        <pre v-if="configurationExpanded">{{ specificationJson }}</pre>
       </details>
 
-      <section class="review-section notification-section">
-        <header>
-          <h2>{{ $t('design.review.notificationTitle') }}</h2>
-          <span>{{ $t('design.review.notificationHelp') }}</span>
-        </header>
+      <p class="review-expiration">
+        <span>{{ $t('design.review.preflightValidUntil') }}</span>
+        <time :datetime="props.specification.preflight.expires_at">{{ formatExpiration(props.specification.preflight.expires_at) }}</time>
+      </p>
+
+      <div class="review-notification">
         <NFormItem
           :label="$t('design.review.notificationEmail')"
           :show-feedback="false"
@@ -296,12 +293,13 @@ function warningLabel(code: string): string {
           <NInput
             :value="props.notificationEmail"
             :input-props="{ type: 'email' }"
+            :disabled="props.busyAction === 'submitting'"
             clearable
             :placeholder="$t('design.review.notificationPlaceholder')"
             @update:value="emit('updateNotificationEmail', $event)"
           />
         </NFormItem>
-      </section>
+      </div>
     </template>
 
     <NAlert

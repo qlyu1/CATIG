@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { DeepReadonly } from 'vue'
 import { NAlert, NButton, NCheckbox, NFormItem, NInputNumber, NSelect, NSpin, NSwitch, NTag } from 'naive-ui'
-import { computed } from 'vue'
+import { computed, useId } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import ExpressionContextSelector from '@/components/design/ExpressionContextSelector.vue'
@@ -29,6 +29,8 @@ const props = defineProps<{
   targetCount?: number
 }>()
 const { locale, t, te } = useI18n()
+const cageActivityHelpId = useId()
+const detectionFractionHelpId = useId()
 
 const emit = defineEmits<{
   update: [patch: Partial<StrategyDraft>]
@@ -135,19 +137,37 @@ function updateTssPolicy(value: TssPolicy): void {
       <NFormItem :label="$t('design.strategy.minimumCageActivity')">
         <NInputNumber
           :value="props.model.minimumTpm"
+          :input-props="{ 'aria-describedby': cageActivityHelpId }"
           :min="0"
           :max="1000000"
           @update:value="$event !== null && emit('update', { minimumTpm: $event })"
         />
+        <template #feedback>
+          <span
+            :id="cageActivityHelpId"
+            class="strategy-field-help"
+          >
+            {{ $t('design.strategy.minimumCageActivityHelp') }}
+          </span>
+        </template>
       </NFormItem>
       <NFormItem :label="$t('design.strategy.detectionFraction')">
         <NInputNumber
           :value="props.model.minimumDetectionFraction"
+          :input-props="{ 'aria-describedby': detectionFractionHelpId }"
           :min="0"
           :max="1"
           :step="0.05"
           @update:value="$event !== null && emit('update', { minimumDetectionFraction: $event })"
         />
+        <template #feedback>
+          <span
+            :id="detectionFractionHelpId"
+            class="strategy-field-help"
+          >
+            {{ $t('design.strategy.detectionFractionHelp') }}
+          </span>
+        </template>
       </NFormItem>
       <RegulatoryAdvancedSettings
         :model="props.model"
@@ -376,6 +396,13 @@ function updateTssPolicy(value: TssPolicy): void {
 .method-scope li + li { margin-top: 0.4rem; }
 .strategy-form-grid {
   grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.strategy-field-help {
+  display: block;
+  color: var(--text-muted);
+  font-size: 0.75rem;
+  line-height: 1.6;
 }
 
 @media (max-width: 680px) {

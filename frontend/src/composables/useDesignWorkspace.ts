@@ -9,7 +9,7 @@ import { getCapabilities, type Capabilities } from '@/services/capabilities'
 import { GeneIdentificationError, resolveGenes, type GeneInput, type GeneResolveResponse, type GeneResolveProgress } from '@/services/genes'
 import { runDesignPreflight } from '@/services/preflights'
 import { submitDesignTask } from '@/services/tasks'
-import { DESIGN_EXAMPLES } from '@/constants/designExamples'
+import { DESIGN_EXAMPLES, EXAMPLE_GENES } from '@/constants/designExamples'
 import type {
   BusyAction,
   DesignSpecification,
@@ -322,6 +322,11 @@ export function useDesignWorkspace() {
     invalidatePreflight()
   }
 
+  function loadExampleGenes(): void {
+    if (busyAction.value !== null) return
+    updateTargetText(EXAMPLE_GENES[draft.experiment.species].join('\n'))
+  }
+
   function updateStrategy(patch: Partial<StrategyDraft>): void {
     const normalizedPatch = { ...patch }
     if (normalizedPatch.contextLabel !== undefined && normalizedPatch.cellType === undefined) {
@@ -621,6 +626,7 @@ export function useDesignWorkspace() {
     initialize,
     updateExperiment,
     updateTargetText,
+    loadExampleGenes,
     updateStrategy,
     updateNotificationEmail,
     resolveTargets,

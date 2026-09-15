@@ -1,4 +1,10 @@
-import type { ExperimentDraft, StrategyDraft } from '@/types/design'
+import type { ExperimentDraft, Species, StrategyDraft } from '@/types/design'
+
+// Gene-only examples: no experiment or strategy configuration is applied.
+export const EXAMPLE_GENES: Readonly<Record<Species, readonly string[]>> = {
+  human: ['MYH7', 'TP53', 'BRCA1', 'EGFR'],
+  mouse: ['Myh7', 'Trp53', 'Brca1', 'Egfr'],
+}
 
 export interface DesignExample {
   id: string

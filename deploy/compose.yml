@@ -1,9 +1,19 @@
 # 正式部署：固定镜像、Nginx 对外服务、参考数据只读挂载。
+name: vivo-sgrna
+
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
 services:
   api:
-    image: ${VIVO_SGRNA_BACKEND_IMAGE:-vivo-sgrna-backend}:${VIVO_SGRNA_IMAGE_TAG:-latest}
+    image: ${VIVO_SGRNA_BACKEND_IMAGE:-crpi-d7tubu0e345ls62u.cn-chengdu.personal.cr.aliyuncs.com/leeoluo/vivo-sgrna-backend}:${VIVO_SGRNA_IMAGE_TAG:-latest}
     env_file:
       - ../.env
+    ports:
+      - "${VIVO_SGRNA_API_PUBLISHED_PORT:-3081}:8000"
     environment: &production_environment
       VIVO_SGRNA_ENVIRONMENT: production
       VIVO_SGRNA_DEBUG: "false"
@@ -14,7 +24,10 @@ services:
     volumes:
       - ../runtime:/srv/vivo-sgrna/runtime
       - ../reference-data:/srv/vivo-sgrna/reference-data:ro
-    command: ["sh", "-c", "alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port 8000"]
+    init: true
+    stop_grace_period: 30s
+    logging: *logging
+    command: ["sh", "-c", "alembic upgrade head && exec uvicorn app.main:app --host 0.0.0.0 --port 8000"]
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/v1/health/live', timeout=3)"]
       interval: 10s
@@ -24,7 +37,7 @@ services:
     restart: unless-stopped
 
   worker:
-    image: ${VIVO_SGRNA_BACKEND_IMAGE:-vivo-sgrna-backend}:${VIVO_SGRNA_IMAGE_TAG:-latest}
+    image: ${VIVO_SGRNA_BACKEND_IMAGE:-crpi-d7tubu0e345ls62u.cn-chengdu.personal.cr.aliyuncs.com/leeoluo/vivo-sgrna-backend}:${VIVO_SGRNA_IMAGE_TAG:-latest}
     env_file:
       - ../.env
     environment: *production_environment
@@ -32,13 +45,19 @@ services:
       - ../runtime:/srv/vivo-sgrna/runtime
       - ../reference-data:/srv/vivo-sgrna/reference-data:ro
     command: ["python", "-m", "app.worker.main", "run"]
+    init: true
+    stop_grace_period: 30s
+    logging: *logging
     restart: unless-stopped
     depends_on:
       api:
         condition: service_healthy
 
   frontend:
-    image: ${VIVO_SGRNA_FRONTEND_IMAGE:-vivo-sgrna-frontend}:${VIVO_SGRNA_IMAGE_TAG:-latest}
+    image: ${VIVO_SGRNA_FRONTEND_IMAGE:-crpi-d7tubu0e345ls62u.cn-chengdu.personal.cr.aliyuncs.com/leeoluo/vivo-sgrna-frontend}:${VIVO_SGRNA_IMAGE_TAG:-latest}
+    environment:
+      API_URL: ${API_URL:-http://api:8000}
+    logging: *logging
     ports:
       - "${VIVO_SGRNA_WEB_PORT:-3080}:80"
     depends_on:

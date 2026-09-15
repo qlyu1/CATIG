@@ -103,6 +103,31 @@ async def recover_expired_tasks(
     return task_ids
 
 
+async def interrupt_claimed_task(
+    session: AsyncSession, *, task_id: int, worker_id: str,
+) -> bool:
+    """Release an interrupted execution only while this worker still owns it."""
+    changed_id = await session.scalar(
+        update(DesignTaskRecord)
+        .where(
+            DesignTaskRecord.id == task_id,
+            DesignTaskRecord.lease_owner == worker_id,
+            DesignTaskRecord.status.in_([TaskStatus.RUNNING.value, TaskStatus.CANCELLING.value]),
+        )
+        .values(
+            status=TaskStatus.INTERRUPTED.value,
+            lease_owner=None,
+            lease_expires_at_ms=None,
+            error_code="WORKER_STOPPED",
+            error_message="The worker stopped before the design pipeline completed; retry the task",
+            updated_at_ms=current_time_ms(),
+        )
+        .returning(DesignTaskRecord.id)
+    )
+    await session.commit()
+    return changed_id is not None
+
+
 async def refresh_task_lease(
     session: AsyncSession,
     *,

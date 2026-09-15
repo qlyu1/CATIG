@@ -14,17 +14,19 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     PIP_NO_CACHE_DIR=1
 
 WORKDIR /opt/vivo-sgrna/backend
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends libgomp1 libstdc++6 \
+    && rm -rf /var/lib/apt/lists/*
 COPY backend/pyproject.toml ./
+COPY backend/requirements-docker.lock ./
+RUN pip install -r requirements-docker.lock
 COPY backend/app ./app
 COPY backend/alembic.ini ./
 COPY backend/alembic ./alembic
 COPY --from=native-build /compiled /usr/local/lib/vivo-sgrna/native
 COPY --from=native-build /build/source /usr/local/share/vivo-sgrna/crispritz-source
 COPY reference-data/offtarget/crispritz/2.6.6/tool/LICENSE /usr/local/share/vivo-sgrna/crispritz-source/LICENSE
-RUN apt-get update \
-    && apt-get install -y --no-install-recommends libgomp1 libstdc++6 \
-    && rm -rf /var/lib/apt/lists/* \
-    && pip install --no-cache-dir .
+RUN pip install --no-deps . && pip check
 
 EXPOSE 8000
 CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]

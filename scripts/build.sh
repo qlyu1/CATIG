@@ -5,9 +5,10 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PROJECT_ROOT="$(cd "${SCRIPT_DIR}/.." && pwd)"
 
 TAG="${VIVO_SGRNA_IMAGE_TAG:-latest}"
-REGISTRY="${VIVO_SGRNA_REGISTRY:-}"
-BACKEND_NAME="${VIVO_SGRNA_BACKEND_IMAGE_NAME:-vivo-sgrna-backend}"
-FRONTEND_NAME="${VIVO_SGRNA_FRONTEND_IMAGE_NAME:-vivo-sgrna-frontend}"
+REGISTRY="${VIVO_SGRNA_REGISTRY-crpi-d7tubu0e345ls62u.cn-chengdu.personal.cr.aliyuncs.com}"
+BACKEND_NAME="${VIVO_SGRNA_BACKEND_IMAGE_NAME:-leeoluo/vivo-sgrna-backend}"
+FRONTEND_NAME="${VIVO_SGRNA_FRONTEND_IMAGE_NAME:-leeoluo/vivo-sgrna-frontend}"
+PLATFORM="${VIVO_SGRNA_BUILD_PLATFORM:-linux/amd64}"
 PUSH=0
 NO_CACHE=0
 
@@ -21,9 +22,10 @@ usage() {
     "Options:" \
     "  --push                 Push both images after a successful build." \
     "  --tag TAG              Image tag (default: ${TAG})." \
-    "  --registry REGISTRY    Registry prefix, e.g. ghcr.io/org." \
+    "  --registry REGISTRY    Registry prefix (default: ${REGISTRY}); use '' for none." \
     "  --backend-name NAME    Backend repository name (default: ${BACKEND_NAME})." \
     "  --frontend-name NAME   Frontend repository name (default: ${FRONTEND_NAME})." \
+    "  --platform PLATFORM    Target platform: linux/amd64 or linux/arm64 (default: ${PLATFORM})." \
     "  --no-cache             Disable Docker build cache." \
     "  -h, --help             Show this help."
 }
@@ -53,6 +55,11 @@ while [[ $# -gt 0 ]]; do
       FRONTEND_NAME="$2"
       shift
       ;;
+    --platform)
+      [[ $# -ge 2 ]] || { printf '%s\n' "--platform requires a value" >&2; exit 2; }
+      PLATFORM="$2"
+      shift
+      ;;
     --no-cache)
       NO_CACHE=1
       ;;
@@ -68,6 +75,13 @@ while [[ $# -gt 0 ]]; do
   esac
   shift
 done
+
+REGISTRY="${REGISTRY%/}"
+
+if [[ "${PLATFORM}" != "linux/amd64" && "${PLATFORM}" != "linux/arm64" ]]; then
+  printf '%s\n' "--platform must be linux/amd64 or linux/arm64." >&2
+  exit 2
+fi
 
 if ! command -v docker >/dev/null 2>&1; then
   printf '%s\n' "docker was not found in PATH." >&2
@@ -97,7 +111,7 @@ FRONTEND_IMAGE="$(image_ref "${FRONTEND_NAME}")"
 build_image() {
   local image="$1"
   local dockerfile="$2"
-  local -a command=(docker build)
+  local -a command=(docker build --platform "${PLATFORM}")
   if [[ "${NO_CACHE}" == "1" ]]; then
     command+=(--no-cache)
   fi
@@ -106,6 +120,7 @@ build_image() {
 }
 
 cd "${PROJECT_ROOT}"
+printf 'Target platform: %s\n' "${PLATFORM}"
 printf 'Building %s\n' "${BACKEND_IMAGE}"
 build_image "${BACKEND_IMAGE}" deploy/backend.Dockerfile
 printf 'Building %s\n' "${FRONTEND_IMAGE}"

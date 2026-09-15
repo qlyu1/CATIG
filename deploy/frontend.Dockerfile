@@ -4,9 +4,11 @@ RUN corepack enable && corepack prepare pnpm@10.8.0 --activate
 COPY frontend/package.json frontend/pnpm-lock.yaml ./
 RUN pnpm install --frozen-lockfile
 COPY frontend ./
-COPY contracts ../contracts
 RUN pnpm build
 
 FROM nginx:1.27-alpine
+ENV API_URL=http://api:8000
+ENV NGINX_ENTRYPOINT_LOCAL_RESOLVERS=1
+ENV NGINX_ENVSUBST_FILTER="^(API_URL|NGINX_LOCAL_RESOLVERS)$"
 COPY --from=build /opt/vivo-sgrna/frontend/dist /usr/share/nginx/html
-COPY deploy/nginx/docker.conf /etc/nginx/conf.d/default.conf
+COPY deploy/nginx/docker.conf /etc/nginx/templates/default.conf.template

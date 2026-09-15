@@ -14,7 +14,7 @@ from app.db import Database, DesignTaskRecord, TaskArtifactRecord
 from app.main import create_app
 from app.settings import Settings
 from app.tasks.models import TaskStatus
-from app.worker.dispatcher import claim_next_task, recover_expired_tasks
+from app.worker.dispatcher import claim_next_task, interrupt_claimed_task, recover_expired_tasks
 from app.worker.main import DesignWorker
 from app.worker.protocol import CompleteEvent, ProgressEvent, RunnerProtocolError, parse_runner_event
 from tests.factories import prepare_specification
@@ -125,6 +125,81 @@ async def test_expired_worker_lease_becomes_interrupted(
     assert stored.lease_owner is None
     assert stored.lease_expires_at_ms is None
     assert stored.error_code == "WORKER_LEASE_EXPIRED"
+
+
+@pytest.mark.asyncio
+async def test_shutdown_does_not_overwrite_another_owner_or_finished_task(client, migrated_database_url) -> None:
+    await create_queued_task(client, key="shutdown_owner_0123456789abcdef0123456789")
+    database = Database(migrated_database_url)
+    try:
+        async with database.sessions() as session:
+            claimed = await claim_next_task(session, worker_id="owner", lease_seconds=30)
+            assert claimed is not None
+            assert not await interrupt_claimed_task(session, task_id=claimed.id, worker_id="other")
+            claimed.status = TaskStatus.COMPLETED.value
+            await session.commit()
+            assert not await interrupt_claimed_task(session, task_id=claimed.id, worker_id="owner")
+            await session.refresh(claimed)
+            assert claimed.status == TaskStatus.COMPLETED.value
+    finally:
+        await database.close()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("stop_during_spawn", [False, True])
+async def test_worker_shutdown_terminates_runner_and_releases_task(
+    client, migrated_database_url, reference_data_dir, tmp_path, monkeypatch, stop_during_spawn,
+) -> None:
+    await create_queued_task(client, key="shutdown_0123456789abcdef0123456789abcdef")
+    monkeypatch.setattr("app.worker.executor.PIPELINE_RUNNER_MODULE", "tests.support_cancellable_runner")
+    processes = []
+    spawned = asyncio.Event()
+    spawn = asyncio.create_subprocess_exec
+
+    async def record_process(*args, **kwargs):
+        process = await spawn(*args, **kwargs)
+        processes.append(process)
+        spawned.set()
+        if stop_during_spawn:
+            await asyncio.sleep(0.15)
+        return process
+
+    monkeypatch.setattr("asyncio.create_subprocess_exec", record_process)
+    settings = Settings(
+        runtime_dir=tmp_path, reference_data_dir=reference_data_dir,
+        database_url=migrated_database_url, worker_heartbeat_seconds=0.25,
+    )
+    worker = DesignWorker(settings, worker_id="shutdown-test")
+    running = asyncio.create_task(worker.run_once())
+    try:
+        if stop_during_spawn:
+            await asyncio.wait_for(spawned.wait(), timeout=5)
+        else:
+            for _ in range(100):
+                async with worker.database.sessions() as session:
+                    stored = (await session.scalars(select(DesignTaskRecord))).one()
+                    if stored.stage == "candidate_generation":
+                        break
+                await asyncio.sleep(0.05)
+            else:
+                raise AssertionError("runner did not start")
+        running.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await asyncio.wait_for(running, timeout=5)
+        async with worker.database.sessions() as session:
+            stored = (await session.scalars(select(DesignTaskRecord))).one()
+            assert stored.status == TaskStatus.INTERRUPTED.value
+            assert stored.error_code == "WORKER_STOPPED"
+            assert stored.lease_owner is None
+            assert stored.lease_expires_at_ms is None
+            assert not (await session.scalars(select(TaskArtifactRecord))).all()
+        assert processes and all(process.returncode is not None for process in processes)
+        assert not tuple((tmp_path / "tasks" / stored.public_id).glob(".pipeline-*"))
+    finally:
+        if not running.done():
+            running.cancel()
+            await asyncio.gather(running, return_exceptions=True)
+        await worker.close()
 
 
 @pytest.mark.asyncio

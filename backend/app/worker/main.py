@@ -4,6 +4,7 @@ import asyncio
 import logging
 import os
 import secrets
+import signal
 import socket
 from dataclasses import dataclass
 
@@ -15,7 +16,7 @@ from app.design.native.build import prepare_binary
 from app.notifications.service import deliver_one_pending_notification
 from app.resources import ReferenceRegistry
 from app.settings import Settings
-from app.worker.dispatcher import claim_next_task, recover_expired_tasks
+from app.worker.dispatcher import claim_next_task, interrupt_claimed_task, recover_expired_tasks
 from app.worker.executor import execute_design_task
 from app.worker.heartbeat import remove_heartbeat, write_heartbeat
 
@@ -95,12 +96,18 @@ class DesignWorker:
             )
         if task is None:
             return None
-        await execute_design_task(
-            self.database,
-            self.settings,
-            task,
-            worker_id=self.worker_id,
-        )
+        try:
+            await execute_design_task(
+                self.database,
+                self.settings,
+                task,
+                worker_id=self.worker_id,
+            )
+        except asyncio.CancelledError:
+            # The executor has finished terminating the scientific process group.
+            async with self.database.sessions() as session:
+                await interrupt_claimed_task(session, task_id=task.id, worker_id=self.worker_id)
+            raise
         return task.public_id
 
 
@@ -192,6 +199,33 @@ def default_worker_id() -> str:
     return f"{socket.gethostname()}:{os.getpid()}:{secrets.token_hex(4)}"
 
 
+async def run_worker_until_stopped(settings: Settings, *, once: bool, worker_id: str) -> str | None:
+    """Translate Docker SIGTERM into cooperative asyncio cancellation and cleanup."""
+    loop = asyncio.get_running_loop()
+    task = asyncio.current_task()
+    assert task is not None
+    stopping = False
+
+    def request_stop() -> None:
+        nonlocal stopping
+        if not stopping:
+            stopping = True
+            logging.getLogger(__name__).info("Stopping worker and active design processes")
+            task.cancel()
+
+    previous_handler = signal.getsignal(signal.SIGTERM)
+    loop.add_signal_handler(signal.SIGTERM, request_stop)
+    try:
+        return await run_worker(settings, once=once, worker_id=worker_id)
+    except asyncio.CancelledError:
+        if not stopping:
+            raise
+        return None
+    finally:
+        loop.remove_signal_handler(signal.SIGTERM)
+        signal.signal(signal.SIGTERM, previous_handler)
+
+
 @cli.command("run")
 def run(
     once: bool = typer.Option(default=False, help="Process at most one queued task, then exit."),
@@ -200,7 +234,7 @@ def run(
     """Run the dispatcher and execute claimed tasks in isolated child processes."""
 
     selected_worker_id = worker_id or default_worker_id()
-    task_id = asyncio.run(run_worker(Settings(), once=once, worker_id=selected_worker_id))
+    task_id = asyncio.run(run_worker_until_stopped(Settings(), once=once, worker_id=selected_worker_id))
     if once:
         typer.echo(f"processed: {task_id}" if task_id else "idle: no queued task")
 

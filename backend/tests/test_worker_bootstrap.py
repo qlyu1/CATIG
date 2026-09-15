@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 import asyncio
+import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -59,3 +61,47 @@ async def test_notifications_run_while_compute_slot_is_busy(
         worker.cancel()
         await asyncio.gather(worker, return_exceptions=True)
     assert not list((tmp_path / "worker-heartbeats").glob("*.json"))
+
+
+def test_sigterm_waits_for_cleanup_and_ignores_repeated_stop() -> None:
+    # Deliver real signals only to an isolated child, never to the pytest process.
+    program = """
+import asyncio, os, signal
+import app.worker.main as worker
+from app.settings import Settings
+
+async def busy(*args, **kwargs):
+    loop = asyncio.get_running_loop()
+    loop.call_later(0.05, os.kill, os.getpid(), signal.SIGTERM)
+    loop.call_later(0.08, os.kill, os.getpid(), signal.SIGTERM)
+    try:
+        await asyncio.Event().wait()
+    finally:
+        await asyncio.sleep(0.1)
+        print('cleanup-complete')
+
+worker.run_worker = busy
+asyncio.run(worker.run_worker_until_stopped(Settings(_env_file=None), once=False, worker_id='test'))
+print('stopped-cleanly')
+"""
+    result = subprocess.run([sys.executable, "-c", program], capture_output=True, text=True, timeout=10)
+    assert result.returncode == 0, result.stderr
+    assert result.stdout.splitlines() == ["cleanup-complete", "stopped-cleanly"]
+
+
+@pytest.mark.asyncio
+async def test_external_cancellation_is_not_swallowed(monkeypatch) -> None:
+    from app.worker.main import run_worker_until_stopped
+
+    started = asyncio.Event()
+
+    async def busy(*args, **kwargs):
+        started.set()
+        await asyncio.Event().wait()
+
+    monkeypatch.setattr("app.worker.main.run_worker", busy)
+    worker = asyncio.create_task(run_worker_until_stopped(Settings(), once=False, worker_id="test"))
+    await asyncio.wait_for(started.wait(), timeout=2)
+    worker.cancel()
+    with pytest.raises(asyncio.CancelledError):
+        await worker

@@ -233,7 +233,25 @@ Conda 环境使用 `conda run -n <环境名> vivo-sgrna-admin create admin`。�
 
 ### `build.sh`
 
-`build.sh` 构建后端和前端生产镜像，默认生成本地镜像；增加 `--push` 后将构建结果推送到指定仓库。
+`build.sh` 构建后端和前端生产镜像，默认仅在本地构建；增加 `--push` 后推送。默认 Registry 为 `crpi-d7tubu0e345ls62u.cn-chengdu.personal.cr.aliyuncs.com`，命名空间为 `leeoluo`，目标平台为 `linux/amd64`。
+
+```bash
+./scripts/build.sh
+```
+
+默认生成以下两个镜像：
+
+```text
+crpi-d7tubu0e345ls62u.cn-chengdu.personal.cr.aliyuncs.com/leeoluo/vivo-sgrna-backend:latest
+crpi-d7tubu0e345ls62u.cn-chengdu.personal.cr.aliyuncs.com/leeoluo/vivo-sgrna-frontend:latest
+```
+
+```bash
+docker login crpi-d7tubu0e345ls62u.cn-chengdu.personal.cr.aliyuncs.com
+./scripts/build.sh --push
+```
+
+`--push` 在两个镜像均构建成功后推送到仓库，执行前完成 Registry 登录。
 
 ```bash
 ./scripts/build.sh --tag 2026.09.04
@@ -242,11 +260,28 @@ Conda 环境使用 `conda run -n <环境名> vivo-sgrna-admin create admin`。�
 `--tag TAG` 设置镜像标签，默认值为 `latest`。
 
 ```bash
-docker login registry.example.com
-./scripts/build.sh --registry registry.example.com/vivo --tag 2026.09.04 --push
+./scripts/build.sh --platform linux/amd64 --tag 2026.09.15 --push
 ```
 
-`--registry REGISTRY` 设置仓库前缀；`--push` 在两个镜像构建成功后推送，执行前需完成 `docker login`。
+`--platform linux/amd64` 构建 x86-64 Linux 服务器镜像。在 Apple Silicon 上构建时，Docker 需要支持目标平台仿真，原生算法编译可能较慢。
+
+```bash
+./scripts/build.sh --platform linux/arm64 --tag 2026.09.15-arm64 --push
+```
+
+`--platform linux/arm64` 构建 ARM64 Linux 镜像。每次构建一个平台，前后端使用同一平台；不同平台使用不同标签，避免互相覆盖。`VIVO_SGRNA_BUILD_PLATFORM` 可设置默认目标平台。
+
+```bash
+./scripts/build.sh --registry registry.example.com --tag 2026.09.04 --push
+```
+
+`--registry REGISTRY` 覆盖 Registry 前缀，默认镜像仓库名仍为 `leeoluo/vivo-sgrna-backend` 和 `leeoluo/vivo-sgrna-frontend`。推送到其他 Registry 前也需先登录对应地址。
+
+```bash
+./scripts/build.sh --registry '' --backend-name vivo-sgrna-backend --frontend-name vivo-sgrna-frontend
+```
+
+空的 `--registry ''` 移除 Registry 前缀；此示例生成无命名空间的本地镜像 `vivo-sgrna-backend:latest` 和 `vivo-sgrna-frontend:latest`。
 
 ```bash
 ./scripts/build.sh --backend-name team/sgrna-api --frontend-name team/sgrna-web --tag candidate
@@ -260,16 +295,44 @@ docker login registry.example.com
 
 `--no-cache` 禁用 Docker 构建缓存。`-h`/`--help` 显示完整帮助；`VIVO_SGRNA_IMAGE_TAG`、`VIVO_SGRNA_REGISTRY`、`VIVO_SGRNA_BACKEND_IMAGE_NAME` 和 `VIVO_SGRNA_FRONTEND_IMAGE_NAME` 可作为默认配置。
 
+构建脚本从命令行参数和 Shell 环境读取配置，不自动加载 `.env`。脚本结束时输出正式 Compose 所需的完整镜像变量；使用自定义仓库或标签时，将输出同步到部署 `.env`。
+
+后端生产依赖固定在 `backend/requirements-docker.lock`，Docker 构建使用该清单并执行 `pip check`。升级依赖时同步检查 `pyproject.toml` 和锁定清单，再运行后端测试与镜像验证。原生开发仍按 `pyproject.toml` 安装依赖。
+
 ## Docker 运行
 
-正式部署使用只引用固定镜像的 `deploy/compose.yml`：
+以下命令均在 `sgRNA-v2` 根目录执行。正式部署使用 `deploy/compose.yml` 拉取已发布镜像，部署机无需运行构建脚本。
+
+已有默认 `deploy` 项目的环境，首次升级前先按[部署项目名与停止行为](#部署项目名与停止行为)完成项目切换。
 
 ```bash
 cp -n .env.example .env
-# 配置镜像标签、运行时路径、任务访问令牌密钥和并发参数
-./scripts/build.sh --tag 2026.09.04
-docker compose -f deploy/compose.yml up -d
 ```
+
+部署前配置任务访问令牌密钥、并发参数、通知地址等环境变量，并准备好 `reference-data/` 与 `runtime/`。已有 `.env` 会被保留；其镜像配置应为：
+
+```dotenv
+VIVO_SGRNA_BACKEND_IMAGE=crpi-d7tubu0e345ls62u.cn-chengdu.personal.cr.aliyuncs.com/leeoluo/vivo-sgrna-backend
+VIVO_SGRNA_FRONTEND_IMAGE=crpi-d7tubu0e345ls62u.cn-chengdu.personal.cr.aliyuncs.com/leeoluo/vivo-sgrna-frontend
+VIVO_SGRNA_IMAGE_TAG=latest
+```
+
+镜像地址不含标签，标签由 `VIVO_SGRNA_IMAGE_TAG` 单独设置。生产发布建议使用已经推送的固定版本标签，例如 `2026.09.15`。
+
+正式部署默认映射前端 `3080:80`、后端 `3081:8000`。后端宿主机端口可通过 `.env` 中的 `VIVO_SGRNA_API_PUBLISHED_PORT=3081` 调整；容器内仍监听 `8000`，完整 Compose 的前端代理继续使用 `http://api:8000`。`VIVO_SGRNA_API_PORT` 用于原生开发服务，与 Docker 端口映射分别配置。生产环境应通过防火墙限制后端映射端口，仅允许前端服务器及受信任的运维来源访问。
+
+```bash
+docker login crpi-d7tubu0e345ls62u.cn-chengdu.personal.cr.aliyuncs.com
+docker compose --env-file .env -f deploy/compose.yml config --quiet
+docker compose --env-file .env -f deploy/compose.yml config --images
+docker compose --env-file .env -f deploy/compose.yml pull
+docker compose --env-file .env -f deploy/compose.yml up -d
+docker compose --env-file .env -f deploy/compose.yml ps
+```
+
+`--env-file .env` 显式提供 Compose 镜像、标签和端口变量；服务内的 `env_file` 用于容器环境注入，两者用途不同。已导出的同名 Shell 变量优先于 `.env`，因此启动前使用 `config --images` 核对解析后的镜像地址。
+
+更新在维护窗口进行，先等待运行中的任务结束，再修改 `.env` 中的版本标签并执行上述 `pull`、`up -d` 和 `ps`。继续使用 `latest` 时也先执行 `pull`，确保使用仓库中的新镜像。本机构建后直接部署时可跳过拉取，但镜像地址和标签必须与构建输出一致。
 
 本地 Docker 联调使用包含源码挂载和热更新的 `deploy/compose.build.yml`：
 
@@ -277,14 +340,79 @@ docker compose -f deploy/compose.yml up -d
 docker compose -f deploy/compose.build.yml up --build
 ```
 
+Docker 开发环境使用独立的 `runtime-dev/` 保存数据库、任务和心跳，与正式 `runtime/` 隔离；参考数据只读共享。首次启动开发环境会创建空数据库，管理员需单独创建。开发 Compose 默认关闭邮件发送，防止调试任务发出真实通知。
+
+```bash
+docker compose -f deploy/compose.build.yml exec api vivo-sgrna-admin create admin
+```
+
+此命令在开发数据库中创建管理员，不影响正式账号。
+
 管理员账户需在 API migration 完成后显式创建：
 
 ```bash
-docker compose -f deploy/compose.yml exec api \
+docker compose --env-file .env -f deploy/compose.yml exec api \
   vivo-sgrna-admin create admin
 ```
 
-Compose 将 `reference-data/` 以只读卷挂载，将 SQLite 和任务产物写入 `runtime/`。Nginx、升级回退、备份恢复和安全要求见 [部署规范](docs/deployment.md)。
+正式 Compose 将 `reference-data/` 以只读卷挂载，将 SQLite 和任务产物写入 `runtime/`。每个服务的容器日志按单文件 10 MB、保留 3 个文件轮转。Nginx、升级回退、备份恢复和安全要求见 [部署规范](docs/deployment.md)。
+
+### 部署项目名与停止行为
+
+正式项目名为 `vivo-sgrna`，开发项目名为 `vivo-sgrna-dev`。若此前使用默认项目名 `deploy`，首次升级先在维护窗口确认并停止旧项目，再启动新项目：
+
+```bash
+docker compose --env-file .env -p deploy -f deploy/compose.yml ps
+docker compose --env-file .env -p deploy -f deploy/compose.yml down
+docker compose --env-file .env -f deploy/compose.yml up -d
+```
+
+确认旧项目属于本应用且运行任务已经结束后再执行 `down`；此命令不删除宿主机 `runtime/`。避免旧、新 Worker 同时访问生产队列。已导出的 `COMPOSE_PROJECT_NAME` 或命令行 `-p` 会覆盖文件中的项目名。
+
+API 与 Worker 的停止宽限期为 30 秒。Worker 收到停止信号后停止领取任务并终止算法子进程，未完成任务标记为“已中断”，由用户显式重试。这不代表支持计算断点续跑；常规更新仍应等待任务结束。进程被强制终止时，由现有租约过期机制恢复任务状态。
+
+### 前端独立部署
+
+前端镜像支持启动时通过 `API_URL` 指定后端地址。同一镜像可用于不同环境，修改地址后重新创建前端容器即可，无需重新编译。默认值 `http://api:8000` 用于完整 Compose 部署。
+
+在前端服务器单独运行镜像：
+
+```bash
+docker run -d --name vivo-sgrna-frontend --restart unless-stopped \
+  -p 3080:80 \
+  -e API_URL=https://api.example.org \
+  crpi-d7tubu0e345ls62u.cn-chengdu.personal.cr.aliyuncs.com/leeoluo/vivo-sgrna-frontend:latest
+```
+
+`-p 3080:80` 设置前端访问端口；`API_URL` 填写前端容器可访问的后端地址，如 `http://10.0.0.20:3081` 或 `https://api.example.org`，不带 `/api`、其他路径或末尾斜杠。容器中的 `127.0.0.1` 指向容器自身，不代表后端服务器。HTTPS 上游需要有效证书，Nginx 会验证证书并发送 SNI。
+
+浏览器仍请求前端同域的 `/api/v1/...`，由前端 Nginx 转发到后端，因此管理员 Cookie、CSRF 校验、下载及基因识别流沿用现有逻辑，无需开放浏览器跨域访问。生产前端入口仍须由部署平台提供 HTTPS。
+
+后端服务器执行以下命令，只启动 `api` 和 `worker`，默认通过宿主机 `3081` 端口提供 API 访问：
+
+```bash
+docker compose --env-file .env -f deploy/compose.yml up -d api worker
+```
+
+前端服务器不需要部署数据库或参考数据。邮件启用时，将后端 `VIVO_SGRNA_EMAIL_FRONTEND_BASE_URL` 设置为用户访问的前端网址。
+
+完整 Compose 部署可在根目录 `.env` 中设置 `API_URL`；配置变更后执行：
+
+```bash
+docker compose --env-file .env -f deploy/compose.yml up -d --no-deps frontend
+```
+
+独立前端使用上面的 `docker run` 方式；完整 Compose 仍保留前端等待本地 API 健康的启动依赖。新配置能力需要先构建并发布本次更新后的前端镜像。
+
+本地前端开发连接远程后端时，在 `frontend/` 目录执行：
+
+```bash
+VITE_API_PROXY_TARGET=http://10.0.0.20:3081 pnpm dev
+```
+
+该变量设置 Vite 开发代理，修改后重启开发服务。生产容器使用 `API_URL`，不读取 Vite 开发代理变量。现有 `VITE_API_BASE_URL` 属于编译时的浏览器请求前缀；独立部署保持其为空，使用代理即可完整支持用户端和管理端。
+
+直接部署静态文件时，使用 `deploy/nginx/vivo-sgrna.conf`，将其中 `proxy_pass` 改为后端地址；使用 HTTPS 上游时同步配置 SNI 和证书验证。
 
 ## 邮件通知
 
@@ -316,7 +444,7 @@ VIVO_SGRNA_EMAIL_FRONTEND_BASE_URL=https://sgrna.example.org
 
 备份 SQLite、任务产物和资源 manifest：
 
-备份与恢复均在维护窗口执行：先停止 API、Worker 和任务清理进程，保证数据库与任务文件处于同一静止状态。Docker 环境执行 `docker compose -f deploy/compose.yml stop api worker`；恢复完成后再启动服务。
+备份与恢复均在维护窗口执行：先停止 API、Worker 和任务清理进程，保证数据库与任务文件处于同一静止状态。Docker 环境执行 `docker compose --env-file .env -f deploy/compose.yml stop api worker`；恢复完成后再启动服务。
 
 ```bash
 ./backend/.venv/bin/python scripts/ops/backup_runtime.py \

@@ -12,6 +12,13 @@ reference-data/**
 !reference-data/offtarget/crispritz/2.6.6/tool/sourceCode/CRISPRofiler/include/crispritz.h
 raw-data/
 runtime/
+runtime-dev/
+.env
+.env.*
+**/.env
+**/.env.*
+!.env.example
+!**/.env.example
 frontend/node_modules/
 frontend/dist/
 backend/.venv/

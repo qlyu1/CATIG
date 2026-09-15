@@ -93,8 +93,8 @@ async def execute_design_task(
                 cause=error,
                 runtime_dir=settings.runtime_dir,
             )
-        try:
-            process = await asyncio.create_subprocess_exec(
+        spawn_task = asyncio.create_task(
+            asyncio.create_subprocess_exec(
                 sys.executable,
                 "-m",
                 PIPELINE_RUNNER_MODULE,
@@ -116,6 +116,21 @@ async def execute_design_task(
                 stderr=asyncio.subprocess.PIPE,
                 start_new_session=True,
             )
+        )
+        try:
+            # A stop signal can arrive while asyncio is handing over the child.
+            # Retain the spawn result so cleanup always has a process-group ID.
+            process = await asyncio.shield(spawn_task)
+        except asyncio.CancelledError:
+            try:
+                process = await spawn_task
+            except OSError:
+                pass
+            else:
+                await _terminate_process_group(process)
+            finally:
+                stderr_handle.close()
+            raise
         except OSError as error:
             stderr_handle.close()
             return await _mark_failure(

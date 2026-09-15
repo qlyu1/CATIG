@@ -2,19 +2,19 @@
 
 ## 目录与进程
 
-Compose 文件分工固定为：`deploy/compose.yml` 用于正式部署，`deploy/compose.build.yml` 用于本地开发和联调构建。两者不应交叉使用。
+`deploy/compose.yml` 用于正式部署，项目名为 `vivo-sgrna`；`deploy/compose.build.yml` 用于本地开发和联调构建，项目名为 `vivo-sgrna-dev`。正式数据写入 `runtime/`，开发数据写入 `runtime-dev/`，参考数据以只读方式共享。两份配置独立运行，不作叠加。
 
-推荐将项目部署到 `/srv/vivo-sgrna`，目录职责如下：
+Docker 部署目录可放在 `/srv/vivo-sgrna`，最小运行结构如下：
 
 ```text
 /srv/vivo-sgrna/
-├── backend/                 # Python 包和 Alembic
-├── frontend/dist/           # pnpm build 产物
+├── .env                     # 部署配置
+├── deploy/compose.yml       # 正式服务定义
 ├── reference-data/          # 只读正式资源，由 resources.json 管理
 └── runtime/                 # SQLite、任务产物和 Worker 心跳
 ```
 
-API 与 Design Worker 是两个独立进程。API 绑定 loopback，由 Nginx 对外提供 `/api`；Worker 不监听端口，仅访问 SQLite、runtime 和 reference-data。
+API 与 Design Worker 是两个独立进程，共用后端镜像。API 在容器内监听 `8000`，默认映射宿主机 `3081`；前端 Nginx 默认映射宿主机 `3080`。Worker 不监听端口，仅访问 SQLite、runtime 和 reference-data。Docker 部署机无需保存后端源码和前端构建目录；源码构建与参考数据准备在构建环境完成。
 
 Design Worker 使用与平台匹配的 CRISPRitz 种子索引加速程序。Docker 构建阶段从参考资源的
 `tool/sourceCode/CRISPRofiler/` 编译 Linux 程序；运行镜像保留 `libgomp1`、`libstdc++6`、
@@ -24,41 +24,27 @@ Design Worker 使用与平台匹配的 CRISPRitz 种子索引加速程序。Dock
 
 ## 发布步骤
 
-1. 在新版本目录安装后端环境并运行 `scripts/ops/verify_install.sh`。
+1. 在部署机准备 Docker Engine、Compose 和项目部署目录；镜像内已包含后端环境。直接部署 Python 服务时，先安装后端环境并运行 `scripts/ops/verify_install.sh`。
 2. 按下方“准备参考数据”流程构建并校验正式 `reference-data/`。
-3. 按根目录 [README.md](../README.md) 的“镜像构建”章节构建并发布后端、前端镜像。
-4. 复制 `.env.example` 为部署环境配置，使用密钥管理系统注入 `VIVO_SGRNA_TASK_TOKEN_SECRET`，并将 `VIVO_SGRNA_IMAGE_TAG` 设置为镜像版本。
-5. 使用 `deploy/compose.yml` 启动 API、Worker 和前端服务；API 容器会执行 Alembic migration。
+3. 在构建机按根目录 [README.md](../README.md#buildsh) 构建并发布后端、前端镜像，部署机登录 Registry。
+4. 复制 `.env.example` 为部署环境配置，使用密钥管理系统注入 `VIVO_SGRNA_TASK_TOKEN_SECRET`，设置完整镜像地址，并将 `VIVO_SGRNA_IMAGE_TAG` 设置为已发布的版本。
+5. 按根目录 [README.md](../README.md#docker-运行) 校验镜像配置、拉取镜像，使用 `deploy/compose.yml` 启动 API、Worker 和前端服务；API 容器会执行 Alembic migration。
 6. 检查 `/api/v1/health/live`、`/api/v1/health/ready`；生产 readiness 要求 Worker 心跳有效。
 7. 宿主机 Nginx 场景安装 `deploy/nginx/vivo-sgrna.conf`，配置域名和 TLS，并执行 `nginx -t` 后 reload。
 
 Compose 暴露端口时可直接执行以下 smoke check（将端口替换为实际值）：
 
 ```bash
-docker compose -f deploy/compose.yml ps
-curl --fail http://127.0.0.1:8080/api/v1/health/live
-curl --fail http://127.0.0.1:8080/api/v1/health/ready
+docker compose --env-file .env -f deploy/compose.yml ps
+curl --fail http://127.0.0.1:3080/api/v1/health/live
+curl --fail http://127.0.0.1:3080/api/v1/health/ready
 ```
 
 通过宿主机 Nginx 或 HTTPS 入口访问时，将 `curl` 地址替换为正式域名；生产环境不应把管理 Cookie 配置为非 Secure。
 
 ### 邮件通知
 
-邮件通知默认关闭。需要启用时，在部署 `.env` 中配置 SMTP：
-
-```bash
-VIVO_SGRNA_EMAIL_ENABLED=true
-VIVO_SGRNA_SMTP_HOST=smtp.example.org
-VIVO_SGRNA_SMTP_PORT=587
-VIVO_SGRNA_SMTP_USERNAME=notify@example.org
-VIVO_SGRNA_SMTP_PASSWORD=<secret>
-VIVO_SGRNA_SMTP_SENDER=notify@example.org
-VIVO_SGRNA_SMTP_USE_TLS=true
-VIVO_SGRNA_SMTP_USE_SSL=false
-VIVO_SGRNA_EMAIL_FRONTEND_BASE_URL=https://sgrna.example.org
-```
-
-SMTP 配置属于部署配置，不在管理后台修改。SMTP 密码应由密钥管理系统注入，应用不会将邮件凭据写入 SQLite。修改邮箱账号、密码或其他 SMTP 参数后，需要重启 API 和 Design Worker，使完整配置同时生效。任务邮件包含单任务访问链接，链接中的 capability token 仅用于该任务，用户应按凭据安全要求处理。
+SMTP 配置和操作命令统一见 [README 邮件通知](../README.md#邮件通知)。凭据仅由环境注入，不写入数据库；邮件中的任务访问链接按凭据保护。Docker 开发环境默认关闭通知。
 
 ## 准备参考数据
 
@@ -68,14 +54,16 @@ SMTP 配置属于部署配置，不在管理后台修改。SMTP 密码应由密�
 
 ## 镜像与 Compose
 
-镜像构建、标签、仓库和推送参数统一写在根目录 [README.md](../README.md) 的“镜像构建”章节。正式部署只使用 `deploy/compose.yml`，本地源码联调使用 `deploy/compose.build.yml`；两者不交叉使用。
+镜像构建、标签、仓库和推送参数统一见根目录 [README.md](../README.md#buildsh)，登录、拉取和更新命令见 [Docker 运行](../README.md#docker-运行)。正式部署使用 `deploy/compose.yml`，本地源码联调使用 `deploy/compose.build.yml`。
 
 正式 Compose 读取 `.env` 中的镜像名称和标签，参考数据以只读卷挂载，SQLite 与任务产物写入 `runtime/`。API 和前端包含轻量 liveness healthcheck，Worker 与前端会等待 API 健康后启动；发布验收仍需额外检查 `/api/v1/health/ready`，确认数据库、资源和 Worker heartbeat 均通过。脚本只负责构建和推送，不负责修改生产配置。
+
+正式镜像默认来自 `crpi-d7tubu0e345ls62u.cn-chengdu.personal.cr.aliyuncs.com/leeoluo/`。`VIVO_SGRNA_BACKEND_IMAGE` 和 `VIVO_SGRNA_FRONTEND_IMAGE` 保存完整仓库路径，标签由 `VIVO_SGRNA_IMAGE_TAG` 统一追加；API 与 Worker 使用同一后端镜像。`VIVO_SGRNA_REGISTRY` 是构建脚本的配置项，不会自动为 Compose 镜像添加前缀。正式命令在项目根目录通过 `--env-file .env` 提供插值变量，`config --images` 可用于检查最终镜像名。
 
 首次部署不自动创建管理员。API 容器完成 migration 后，使用交互式命令创建首个管理员：
 
 ```bash
-docker compose -f deploy/compose.yml exec api \
+docker compose --env-file .env -f deploy/compose.yml exec api \
   vivo-sgrna-admin create <username>
 ```
 
@@ -83,9 +71,17 @@ docker compose -f deploy/compose.yml exec api \
 
 ## Nginx 要求
 
-`deploy/nginx/vivo-sgrna.conf` 用于宿主机 Nginx；Compose 镜像使用 `deploy/nginx/docker.conf`，上游地址为 Compose 服务名 `api:8000`。两者都提供 SPA history fallback、API 反向代理和基础安全响应头，API upstream 的读写超时统一为 120 秒。任务状态采用短周期 API 轮询；后续若启用事件流，再单独调整对应的 buffering 和 timeout 规则。TLS 终止、证书续期和访问日志由部署平台负责；宿主机部署时 API 上游保持 loopback，容器部署时 API 仅加入 Compose 内网。
+`deploy/nginx/vivo-sgrna.conf` 用于宿主机 Nginx。前端镜像将 `deploy/nginx/docker.conf` 安装为官方 Nginx 入口支持的模板，在容器启动时注入 `API_URL`，默认连接 `http://api:8000`。该变量为不带路径及末尾斜杠的 HTTP(S) 地址。内置入口从容器 DNS 配置生成 `NGINX_LOCAL_RESOLVERS`，模板仅替换这两个变量，保留 Nginx 自身变量。域名动态解析并缓存 10 秒，支持 API 容器更换 IP 后重新连接；HTTPS 上游启用 SNI 和证书验证。
+
+两种配置均提供 SPA history fallback、API 反向代理和基础安全响应头，API upstream 的读写超时统一为 120 秒，关闭代理缓冲以支持基因识别流。浏览器通过前端同域 `/api` 访问后端；前端与后端可以分机部署，无需改变现有 Cookie、CSRF 和 CSP 策略。独立部署的配置与命令统一见 [前端独立部署](../README.md#前端独立部署)。
+
+`index.html` 要求缓存重新验证，带哈希的 `/assets/` 资源缓存一年，缺失资源返回 404。网关请求上限统一为 8 MiB；应用进一步限制基因列表文件为 2 MiB、JSON 识别请求为 8 MiB，文件大小上限与基因数量分别处理。
+
+前端入口的 TLS 终止、证书续期和访问日志由部署平台负责。正式 Compose 将后端宿主机端口 `3081` 映射到容器端口 `8000`，宿主机端口通过 `VIVO_SGRNA_API_PUBLISHED_PORT` 配置。完整 Compose 的前端代理使用内网地址 `http://api:8000`；分机部署使用后端服务器的映射端口或 HTTPS 网关。映射端口应由防火墙限制为前端服务器及受信任的运维来源访问，数据库与参考数据仍只挂载到后端。
 
 ## 升级与回退
+
+项目名首次切换与停止命令见 [README](../README.md#部署项目名与停止行为)。API 使用 `exec` 接收停止信号，Worker 在宽限期内清理子进程和租约；中断任务需显式重试，不自动重算。正式服务日志统一轮转，每个服务最多保留 3 个 10 MB 文件。
 
 当前 v2 首个发布版本使用单一 `20260904_0001_initial` migration 从空库创建完整 schema。后续 schema 变化在此基础上追加新的增量 migration，不修改初始版本。
 

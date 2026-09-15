@@ -1,4 +1,6 @@
 # 本地开发/联调构建：源码挂载、Vite 热更新、API reload；不包含生产 Nginx。
+name: vivo-sgrna-dev
+
 services:
   api:
     env_file:
@@ -6,7 +8,7 @@ services:
     build:
       context: ..
       dockerfile: deploy/backend.Dockerfile
-    environment:
+    environment: &development_environment
       VIVO_SGRNA_ENVIRONMENT: development
       VIVO_SGRNA_DEBUG: "true"
       VIVO_SGRNA_ADMIN_COOKIE_SECURE: "false"
@@ -14,13 +16,16 @@ services:
       VIVO_SGRNA_RUNTIME_DIR: /srv/vivo-sgrna/runtime
       VIVO_SGRNA_REFERENCE_DATA_DIR: /srv/vivo-sgrna/reference-data
       VIVO_SGRNA_DATABASE_URL: sqlite+aiosqlite:////srv/vivo-sgrna/runtime/app.db
+      VIVO_SGRNA_EMAIL_ENABLED: "false"
     volumes:
       - ../backend:/opt/vivo-sgrna/backend
-      - ../runtime:/srv/vivo-sgrna/runtime
+      - ../runtime-dev:/srv/vivo-sgrna/runtime
       - ../reference-data:/srv/vivo-sgrna/reference-data:ro
     ports:
       - "8000:8000"
-    command: ["sh", "-c", "alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload"]
+    init: true
+    stop_grace_period: 30s
+    command: ["sh", "-c", "alembic upgrade head && exec uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload"]
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/v1/health/live', timeout=3)"]
       interval: 10s
@@ -34,17 +39,14 @@ services:
     build:
       context: ..
       dockerfile: deploy/backend.Dockerfile
-    environment:
-      VIVO_SGRNA_ENVIRONMENT: development
-      VIVO_SGRNA_ADMIN_COOKIE_SECURE: "false"
-      VIVO_SGRNA_RUNTIME_DIR: /srv/vivo-sgrna/runtime
-      VIVO_SGRNA_REFERENCE_DATA_DIR: /srv/vivo-sgrna/reference-data
-      VIVO_SGRNA_DATABASE_URL: sqlite+aiosqlite:////srv/vivo-sgrna/runtime/app.db
+    environment: *development_environment
     volumes:
       - ../backend:/opt/vivo-sgrna/backend
-      - ../runtime:/srv/vivo-sgrna/runtime
+      - ../runtime-dev:/srv/vivo-sgrna/runtime
       - ../reference-data:/srv/vivo-sgrna/reference-data:ro
     command: ["python", "-m", "app.worker.main", "run"]
+    init: true
+    stop_grace_period: 30s
     depends_on:
       api:
         condition: service_healthy
@@ -60,7 +62,8 @@ services:
       - ../contracts:/workspace/contracts:ro
     ports:
       - "3320:3320"
-    command: ["sh", "-c", "corepack enable && pnpm install --frozen-lockfile && pnpm dev --host 0.0.0.0 --port 3320"]
+    init: true
+    command: ["sh", "-c", "corepack enable && pnpm install --frozen-lockfile && exec pnpm dev --host 0.0.0.0 --port 3320"]
     depends_on:
       api:
         condition: service_healthy

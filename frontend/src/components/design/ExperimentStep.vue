@@ -39,7 +39,6 @@ const modeOptions = computed(() =>
           <span class="step-badge">{{ $t('design.stepLabel', { index: '01' }) }}</span>
           <h1>{{ $t('design.experiment.title') }}</h1>
         </div>
-        <p>{{ $t('design.experiment.description') }}</p>
       </div>
     </header>
 

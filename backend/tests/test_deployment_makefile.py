@@ -1,4 +1,5 @@
 """Verify deployment command composition without touching Docker services."""
+import json
 import os
 import shutil
 import subprocess
@@ -7,6 +8,24 @@ from pathlib import Path
 import pytest
 
 MAKEFILE = Path(__file__).resolve().parents[2] / "Makefile"
+
+
+@pytest.mark.parametrize("secure", [None, "true", "false"])
+def test_production_cookie_policy_is_configurable(secure):
+    if not shutil.which("docker"):
+        pytest.skip("Docker Compose CLI is required for configuration rendering")
+    env = {key: value for key, value in os.environ.items() if not key.startswith("VIVO_SGRNA_")}
+    if secure is not None:
+        env["VIVO_SGRNA_ADMIN_COOKIE_SECURE"] = secure
+    result = subprocess.run(
+        ["docker", "compose", "--env-file", os.devnull,
+         "-f", str(MAKEFILE.parent / "deploy" / "compose.yml"),
+         "config", "--no-env-resolution", "--format", "json"],
+        env=env, capture_output=True, text=True, timeout=15,
+    )
+    assert result.returncode == 0, result.stderr
+    config = json.loads(result.stdout)
+    assert config["services"]["api"]["environment"]["VIVO_SGRNA_ADMIN_COOKIE_SECURE"] == (secure or "true")
 
 
 @pytest.fixture

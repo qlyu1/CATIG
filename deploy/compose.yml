@@ -17,7 +17,7 @@ services:
     environment: &production_environment
       VIVO_SGRNA_ENVIRONMENT: production
       VIVO_SGRNA_DEBUG: "false"
-      VIVO_SGRNA_ADMIN_COOKIE_SECURE: "true"
+      VIVO_SGRNA_ADMIN_COOKIE_SECURE: "${VIVO_SGRNA_ADMIN_COOKIE_SECURE:-true}"
       VIVO_SGRNA_RUNTIME_DIR: /srv/vivo-sgrna/runtime
       VIVO_SGRNA_REFERENCE_DATA_DIR: /srv/vivo-sgrna/reference-data
       VIVO_SGRNA_DATABASE_URL: sqlite+aiosqlite:////srv/vivo-sgrna/runtime/app.db

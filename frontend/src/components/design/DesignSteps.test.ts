@@ -1,5 +1,5 @@
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
-import { NButton, NInput, NInputNumber, NUpload, NUploadDragger } from 'naive-ui'
+import { NButton, NInput, NInputNumber, NModal, NRadioGroup, NUpload, NUploadDragger } from 'naive-ui'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createI18n } from 'vue-i18n'
 
@@ -95,6 +95,7 @@ describe.each(['zh-CN', 'en-US'] as const)('Design steps in %s', locale => {
     specification.strategy.matched_sample_ids = matchedIds
     const { wrapper, t } = mountReview(specification)
     expect(wrapper.get('.review-ready').text()).toBe(t('design.review.readyTitle'))
+    expect(wrapper.get('.step-header').find('p').exists()).toBe(false)
     expect(wrapper.find('.review-limitations').exists()).toBe(false)
     const sample = wrapper.findAll('.review-definition-list > div')
       .find(item => item.get('dt').text() === t('design.review.matchedSampleIds'))!
@@ -279,12 +280,26 @@ describe.each(['zh-CN', 'en-US'] as const)('Design steps in %s', locale => {
     return { wrapper, t: i18n.global.t }
   }
 
+  it('combines input guidance in the header without a warning alert and preserves errors', async () => {
+    const { wrapper, t } = mountTargets()
+    const description = t('design.targets.description')
+    expect(wrapper.get('.step-header p').text()).toBe(description)
+    expect(wrapper.text().split(description)).toHaveLength(2)
+    for (const example of ['MYH7', 'ENSG00000092054', 'P12883']) {
+      expect(description).toContain(example)
+    }
+    expect(wrapper.find('.n-alert').exists()).toBe(false)
+    await wrapper.setProps({ errorCode: 'LOOKUP_TIMEOUT' })
+    expect(wrapper.get('.error-alert').text()).toContain(t('design.targets.errors.LOOKUP_TIMEOUT'))
+  })
+
   it('loads gene examples below the editor without submitting and disables the action while busy', async () => {
     const { wrapper, t } = mountTargets()
     const button = wrapper.get('.target-input-actions').getComponent(NButton)
     expect(button.text()).toBe(t('design.targets.loadExampleGenes'))
     expect(wrapper.get('.target-input-actions .target-input-count').text()).toBe(t('design.targets.tableTotal', { count: 1 }))
-    expect(wrapper.get('.input-meta').text()).not.toContain(t('design.targets.tableTotal', { count: 1 }))
+    expect(wrapper.find('.input-meta').exists()).toBe(false)
+    expect(wrapper.text()).not.toContain(locale === 'zh-CN' ? '自动去除空行与重复输入' : 'Blank lines and duplicate inputs')
     expect(wrapper.get('.target-entry-editor').findComponent(NInput).exists()).toBe(true)
     await button.trigger('click')
     expect(wrapper.emitted('loadExampleGenes')).toEqual([[]])
@@ -306,6 +321,82 @@ describe.each(['zh-CN', 'en-US'] as const)('Design steps in %s', locale => {
     })
     expect(wrapper.find('.example-picker').exists()).toBe(false)
     expect(wrapper.text()).not.toContain(i18n.global.t('design.examples.title'))
+  })
+
+  it('keeps identification beside the editor and only navigation in the footer', async () => {
+    const { wrapper, t } = mountTargets()
+    const identify = wrapper.get('.target-input-submit').getComponent(NButton)
+    expect(identify.text()).toBe(t('design.actions.resolveTargets'))
+    expect(wrapper.get('.target-entry-editor').findComponent(NInput).exists()).toBe(true)
+    expect(wrapper.get('.step-actions').findAllComponents(NButton).map(button => button.text()))
+      .toEqual([t('design.actions.back'), t('design.actions.continueStrategy')])
+    await identify.trigger('click')
+    expect(wrapper.emitted('resolve')).toHaveLength(1)
+    expect(wrapper.emitted('continue')).toBeUndefined()
+    await wrapper.setProps({ targetText: '   ', inputCount: 10 })
+    expect(identify.props('disabled')).toBe(true)
+    await identify.trigger('click')
+    expect(wrapper.emitted('resolve')).toHaveLength(1)
+  })
+
+  it('requires confirmation to clear results from their heading and disables clearing while busy', async () => {
+    const resolution: GeneResolveResponse = {
+      resolver: 'gencode_local', results: [{ input_value: 'TEST_GENE', status: 'resolved', candidates: [candidate] }],
+    }
+    const { wrapper, t } = mountTargets(resolution, true)
+    const clear = wrapper.get('.resolution-heading').getComponent(NButton)
+    const toolbar = wrapper.get('.resolution-heading > .resolution-toolbar')
+    expect(toolbar.findComponent(NRadioGroup).exists()).toBe(true)
+    expect(clear.element.parentElement).toBe(toolbar.element)
+    expect(toolbar.element.previousElementSibling?.tagName).toBe('H2')
+    expect(toolbar.element.lastElementChild).toBe(clear.element)
+    const modal = wrapper.getComponent(NModal)
+    expect(clear.text()).toBe(t('design.targets.clear'))
+    expect(clear.props('type')).toBe('warning')
+    expect(clear.props('text')).toBe(false)
+    await clear.trigger('click')
+    expect(modal.props('show')).toBe(true)
+    expect(modal.props('content')).toBe(t('design.targets.clearConfirm'))
+    expect(wrapper.emitted('clear')).toBeUndefined()
+    modal.vm.$emit('update:show', false)
+    await flushPromises()
+    expect(wrapper.emitted('clear')).toBeUndefined()
+    await clear.trigger('click')
+    modal.vm.$emit('positive-click')
+    expect(wrapper.emitted('clear')).toHaveLength(1)
+    await wrapper.setProps({ busyAction: 'resolving' })
+    expect(clear.props('disabled')).toBe(true)
+    await clear.trigger('click')
+    expect(wrapper.emitted('clear')).toHaveLength(1)
+    await wrapper.setProps({ busyAction: null, resolution: { resolver: 'gencode_local', results: [] } })
+    expect(wrapper.get('.resolution-heading').findComponent(NButton).exists()).toBe(false)
+  })
+
+  it('keeps cancellation near progress even before the server sends any rows', async () => {
+    const { wrapper, t } = mountTargets()
+    await wrapper.setProps({ targetText: '', inputCount: 0, busyAction: 'resolving' })
+    const controls = wrapper.get('.target-resolution-controls')
+    expect(controls.get('[role="status"]').text()).toContain(t('design.targets.uploadReading'))
+    const cancel = controls.getComponent(NButton)
+    expect(cancel.text()).toBe(t('design.targets.cancel'))
+    await cancel.trigger('click')
+    expect(wrapper.emitted('cancel')).toHaveLength(1)
+    expect(wrapper.get('.resolution-heading').findComponent(NButton).exists()).toBe(false)
+    expect(wrapper.get('.step-actions').findAllComponents(NButton)).toHaveLength(2)
+    expect(wrapper.get('.target-input-submit').getComponent(NButton).props('disabled')).toBe(true)
+  })
+
+  it('clears only the text when using the input clear control', async () => {
+    const resolution: GeneResolveResponse = {
+      resolver: 'gencode_local', results: [{ input_value: 'TEST_GENE', status: 'resolved', candidates: [candidate] }],
+    }
+    const { wrapper } = mountTargets(resolution, true)
+    const input = wrapper.get('.target-entry-editor').getComponent(NInput)
+    await input.trigger('mouseenter')
+    await input.get('.n-base-clear__clear').trigger('click')
+    expect(wrapper.emitted('updateText')).toEqual([['']])
+    expect(wrapper.emitted('clear')).toBeUndefined()
+    expect(wrapper.get('.target-resolution-table').text()).toContain('TEST_GENE')
   })
 
   it('uploads the original file immediately without parsing it into the editor', async () => {
@@ -401,9 +492,11 @@ describe.each(['zh-CN', 'en-US'] as const)('Design steps in %s', locale => {
       expect(t(`design.steps.${step}`)).toBe(t(`home.workflow.${step}.title`))
       expect(t(`design.${step}.title`)).toBe(t(`design.steps.${step}`))
     }
-    expect(t('design.actions.continueTargets')).toBe(t('design.steps.targets'))
-    expect(t('design.actions.continueStrategy')).toBe(t('design.steps.strategy'))
-    expect(t('design.actions.continueReview')).toBe(t('design.steps.review'))
+    const prefix = locale === 'zh-CN' ? '下一步：' : 'Next: '
+    expect(t('design.actions.continueTargets')).toBe(prefix + t('design.steps.targets'))
+    expect(t('design.actions.continueStrategy')).toBe(prefix + t('design.steps.strategy'))
+    expect(t('design.actions.continueReview')).toBe(prefix + t('design.steps.review'))
+    expect(t('design.actions.submitTask')).toBe(locale === 'zh-CN' ? '提交任务' : 'Submit task')
   })
 
   it('emphasizes identification first, then requires a separate continue action', async () => {
@@ -439,7 +532,25 @@ describe.each(['zh-CN', 'en-US'] as const)('Design steps in %s', locale => {
     expect(identifyAgain.props('disabled')).toBe(true)
   })
 
-  it('shows unique gene and excluded entry counts with explicit partial continuation', async () => {
+  it('keeps complete identification quiet while retaining unfinished and new-input notices', async () => {
+    const resolution: GeneResolveResponse = {
+      resolver: 'gencode_local', complete: true,
+      results: [{ input_value: 'TEST_GENE', status: 'resolved', candidates: [candidate] }],
+    }
+    const { wrapper, t } = mountTargets(resolution, true)
+    expect(wrapper.find('.input-meta').exists()).toBe(false)
+    await wrapper.setProps({ hasUnsubmittedTargets: true })
+    expect(wrapper.find('.header-metric').exists()).toBe(false)
+    expect(wrapper.get('.input-meta').text()).toBe(t('design.targets.unsubmitted'))
+    await wrapper.setProps({ hasUnsubmittedTargets: false, resolution: { ...resolution, complete: false } })
+    expect(wrapper.get('.input-meta').text()).toBe(t('design.targets.partialHelp'))
+    await wrapper.setProps({ resolution: { ...resolution, results: [
+      ...resolution.results, { input_value: 'BAD', status: 'not_found', candidates: [] },
+    ] } })
+    expect(wrapper.get('.input-meta').text()).toBe(t('design.targets.excludedSummary', { count: 1 }))
+  })
+
+  it('shows only excluded entry counts with explicit partial continuation', async () => {
     const { wrapper, t } = mountTargets({ resolver: 'gencode_local', complete: false, results: [
       { input_value: 'TEST_GENE', status: 'resolved', candidates: [candidate] },
       { input_value: 'P12883', status: 'resolved', candidates: [candidate] },
@@ -447,13 +558,15 @@ describe.each(['zh-CN', 'en-US'] as const)('Design steps in %s', locale => {
       { input_value: 'P04637', status: 'error', candidates: [], lookup_error_code: 'IDENTIFICATION_CANCELLED' },
     ] })
     await wrapper.setProps({ ready: true, targetText: '' })
-    expect(wrapper.text()).toContain(t('design.targets.selectionSummary', { count: 1, excluded: 2 }))
+    expect(wrapper.get('.input-meta').text()).toContain(t('design.targets.excludedSummary', { count: 2 }))
+    expect(wrapper.get('.input-meta').text()).toContain(t('design.targets.partialHelp'))
     const next = wrapper.findAllComponents(NButton).find(button => button.text() === t('design.targets.continuePartial'))!
     expect(next.props('disabled')).toBe(false)
     expect(wrapper.emitted('continue')).toBeUndefined()
     await next.trigger('click')
     expect(wrapper.emitted('continue')).toHaveLength(1)
     const resume = wrapper.findAllComponents(NButton).find(button => button.text().startsWith(t('design.targets.resume')))!
+    expect(resume.element.closest('.target-resolution-controls')).not.toBeNull()
     await resume.trigger('click')
     expect(wrapper.emitted('resume')).toHaveLength(1)
     await wrapper.setProps({ ready: false, hasUnsubmittedTargets: true, targetText: 'NEW_GENE' })
@@ -535,6 +648,7 @@ describe.each(['zh-CN', 'en-US'] as const)('Design steps in %s', locale => {
     scoped.required_warning_codes = []
     await wrapper.setProps({ preflight: scoped, warningsAcknowledged: true, ready: true, busyAction: null })
     expect(wrapper.find('.warning-acknowledgement').exists()).toBe(false)
+    expect(wrapper.text()).not.toContain(i18n.global.t('design.strategy.limitationsHelp'))
     expect(wrapper.find('.finding-section').exists()).toBe(false)
     expect(wrapper.find('.method-scope').exists()).toBe(true)
     expect(next.props('disabled')).toBe(false)
@@ -551,10 +665,12 @@ describe.each(['zh-CN', 'en-US'] as const)('Design steps in %s', locale => {
     expect(check.props('type')).toBe('default')
     expect(next.props('disabled')).toBe(true)
     expect(wrapper.find('.warning-acknowledgement').exists()).toBe(true)
+    expect(wrapper.text()).toContain(i18n.global.t('design.strategy.limitationsHelp'))
     expect(wrapper.emitted('acknowledge')).toBeUndefined()
     expect(wrapper.emitted('continue')).toBeUndefined()
 
     await wrapper.setProps({ warningsAcknowledged: true, ready: true })
+    expect(wrapper.text()).not.toContain(i18n.global.t('design.strategy.limitationsHelp'))
     expect(next.props('type')).toBe('primary')
     expect(next.props('disabled')).toBe(false)
     await next.trigger('click')

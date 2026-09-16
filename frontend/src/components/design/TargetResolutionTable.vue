@@ -77,30 +77,34 @@ const columns = computed<DataTableColumns<Row>>(() => [
     class="target-resolution-table"
     :aria-label="t('design.targets.tableTitle')"
   >
-    <div class="resolution-toolbar">
+    <header class="resolution-heading">
       <h2>{{ t('design.targets.tableTitle') }}</h2>
-      <NRadioGroup
-        v-model:value="filter"
-        size="small"
-        :aria-label="t('design.targets.filterLabel')"
-      >
-        <NRadioButton
-          v-for="key in (['all', 'resolved', 'unidentified', 'query_failed'] as const)"
-          :key="key"
-          :value="key"
+      <div class="resolution-toolbar">
+        <NRadioGroup
+          v-model:value="filter"
+          size="small"
+          :aria-label="t('design.targets.filterLabel')"
         >
-          {{ t(`design.targets.filters.${key}`) }} {{ counts[key] }}
-        </NRadioButton>
-      </NRadioGroup>
-      <NButton
-        v-if="retryCount"
-        size="small"
-        :disabled="props.busy"
-        @click="emit('retry')"
-      >
-        {{ t('design.targets.retry') }} ({{ retryCount }})
-      </NButton>
-    </div>
+          <NRadioButton
+            v-for="key in (['all', 'resolved', 'unidentified', 'query_failed'] as const)"
+            :key="key"
+            :value="key"
+          >
+            {{ t(`design.targets.filters.${key}`) }} {{ counts[key] }}
+          </NRadioButton>
+        </NRadioGroup>
+        <NButton
+          v-if="retryCount"
+          size="small"
+          :disabled="props.busy"
+          @click="emit('retry')"
+        >
+          {{ t('design.targets.retry') }} ({{ retryCount }})
+        </NButton>
+        <slot name="actions" />
+      </div>
+    </header>
+    <slot name="progress" />
     <NDataTable
       size="small"
       :columns="columns"
@@ -117,12 +121,16 @@ const columns = computed<DataTableColumns<Row>>(() => [
 
 <style scoped>
 .target-resolution-table { margin-top: 1.4rem; min-width: 0; }
-.resolution-toolbar { display: flex; align-items: center; flex-wrap: wrap; gap: 0.75rem; margin-bottom: 0.75rem; font-variant-numeric: tabular-nums; }
-.resolution-toolbar h2 { margin: 0; margin-right: auto; }
+.resolution-heading { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 0.5rem 1rem; margin-bottom: 0.75rem; }
+.resolution-heading h2 { margin: 0; }
+.resolution-toolbar { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; min-width: 0; gap: 0.75rem; margin-left: auto; font-variant-numeric: tabular-nums; }
 .resolution-toolbar :deep(.n-radio-group) { display: flex; flex-wrap: wrap; max-width: 100%; }
 h2 { margin: 0 0 0.75rem; color: var(--text-strong); font-size: 0.9rem; font-weight: 650; }
 :deep(.matched-gene-id) { font-size: 0.76rem; overflow-wrap: anywhere; }
 :deep(.resolution-status__trigger) { vertical-align: middle; cursor: help; border-radius: var(--radius-control-small); }
 :deep(.resolution-status__trigger:focus-visible) { outline: 2px solid var(--accent); outline-offset: 3px; }
 :deep(.n-data-table__pagination) { flex-wrap: wrap; gap: 0.5rem; }
+@media (max-width: 680px) {
+  .resolution-toolbar { flex-basis: 100%; justify-content: flex-start; margin-left: 0; }
+}
 </style>

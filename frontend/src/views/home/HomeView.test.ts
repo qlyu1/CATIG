@@ -36,24 +36,10 @@ describe.each(['zh-CN', 'en-US'] as const)('Home page in %s', locale => {
     expect(wrapper.get('.supported-scope').text()).toContain('SpCas9')
     expect(wrapper.findAll('.result-deliverables > li')).toHaveLength(3)
     expect(wrapper.find('.workflow__steps').exists()).toBe(false)
-    expect(wrapper.get('.hero__example-note').text()).toBe(t('home.exampleNote'))
-    expect(wrapper.get('.home-footer').text()).toContain(t('home.researchNote'))
+    expect(wrapper.find('.hero__example-note').exists()).toBe(false)
+    expect(wrapper.find('footer').exists()).toBe(false)
     expect(wrapper.text()).not.toContain('home.outputs.')
     expect(wrapper.find('.sequence-panel').exists()).toBe(false)
-  })
-
-  it('shows the footer logo, design credits and email without the removed powered-by attribution', async () => {
-    const { wrapper } = await render()
-    expect(wrapper.findAll('footer')).toHaveLength(1)
-    const footer = wrapper.get('footer')
-    expect(footer.text()).not.toContain('Designed by')
-    expect(footer.text()).toContain('Chongqing General Hospital, Chongqing University, Lyu Lab')
-    expect(footer.find('.logo-mark').exists()).toBe(true)
-    expect(footer.get('.logo-mark use').attributes('href')).toContain('brand/logo.svg#mark')
-    expect(footer.text()).not.toContain('Powered by')
-    expect(footer.text()).not.toContain('Southwest University')
-    expect(footer.get('a').text()).toBe('qlyu@cqu.edu.cn')
-    expect(footer.get('a').attributes('href')).toBe('mailto:qlyu@cqu.edu.cn')
   })
 
   it.each(['CRISPRi', 'CRISPRa', 'CRISPR-KO'])('links the %s card to a fresh design with that mode', async mode => {

@@ -38,9 +38,9 @@ cp -n .env.example .env
 
 `--venv` 创建或更新 `backend/.venv`；`--conda` 使用 `backend/environment.yml`，环境名可通过 `VIVO_SGRNA_CONDA_ENV` 指定。环境初始化由 `dev.sh` 统一管理，`scripts/ops/setup_venv.sh` 和 `setup_conda.sh` 作为兼容性包装保留。
 
-已有 `.env` 时保留现有配置。API、Worker、管理员命令和数据库迁移统一读取项目根目录 `.env`，系统环境变量优先。原生开发默认使用根目录的 `runtime/`、`reference-data/` 和 `runtime/app.db`；Compose 显式覆盖容器路径，正式部署启用 Secure Cookie，开发 Compose 使用 HTTP Cookie。SMTP 与任务密钥由两个 Compose 共同读取。
+已有 `.env` 时保留现有配置。API、Worker、管理员命令和数据库迁移统一读取项目根目录 `.env`，系统环境变量优先。原生开发默认使用根目录的 `runtime/`、`reference-data/` 和 `runtime/app.db`；Compose 显式覆盖容器路径，正式部署的 Cookie 策略读取 `.env`，开发 Compose 使用 HTTP Cookie。SMTP 与任务密钥由两个 Compose 共同读取。
 
-从旧配置升级时，原生开发环境应移除 `.env` 中指向 `/srv/vivo-sgrna/` 的三个路径设置，或改为本机绝对路径，并设置 `VIVO_SGRNA_ENVIRONMENT=development`、`VIVO_SGRNA_ADMIN_COOKIE_SECURE=false`。正式 Compose 会设置其生产值。自定义数据库时，API、迁移和管理命令使用同一 `VIVO_SGRNA_DATABASE_URL`。
+从旧配置升级时，原生开发环境应移除 `.env` 中指向 `/srv/vivo-sgrna/` 的三个路径设置，或改为本机绝对路径，并设置 `VIVO_SGRNA_ENVIRONMENT=development`、`VIVO_SGRNA_ADMIN_COOKIE_SECURE=false`。正式 Compose 会覆盖运行环境及容器路径。自定义数据库时，API、迁移和管理命令使用同一 `VIVO_SGRNA_DATABASE_URL`。
 
 前端依赖安装：
 
@@ -329,6 +329,26 @@ make deploy
 `--env-file .env` 显式提供 Compose 镜像、标签和端口变量；服务内的 `env_file` 用于容器环境注入，两者用途不同。已导出的同名 Shell 变量优先于 `.env`，因此启动前使用 `config --images` 核对解析后的镜像地址。
 
 更新在维护窗口进行，先等待运行中的任务结束，再修改 `.env` 中的版本标签并执行 `make deploy`。该命令先校验配置、拉取镜像，成功后才启动服务并显示状态。继续使用 `latest` 时同样会先拉取镜像。本机构建后可执行 `make up`，镜像地址和标签须与构建输出一致。
+
+### 管理员登录与 HTTP / HTTPS
+
+根目录 `.env` 中的 `VIVO_SGRNA_ADMIN_COOKIE_SECURE` 应与浏览器实际访问协议一致：
+
+```dotenv
+# 通过 HTTP + IP 在受信任内网访问
+VIVO_SGRNA_ADMIN_COOKIE_SECURE=false
+# 启用 HTTPS 后改为 true
+```
+
+HTTPS 部署设置为 `true`；正式 Compose 在该变量未设置时默认使用 `true`。`true` 时浏览器仅通过 HTTPS 发送登录 Cookie，使用普通 HTTP + IP 访问会导致登录状态无法保持。HTTP 不加密密码和会话，仅用于受信任网络；公网部署应配置 HTTPS。
+
+更新服务器上的 `deploy/compose.yml` 和 `.env` 后应用配置：
+
+```bash
+make up SERVICES=api
+```
+
+该操作会按需重建 API 容器，短暂中断 API 请求，不重启 Worker；无需重新构建镜像或创建管理员。刷新页面后重新登录。普通 `docker compose restart` 不会应用新的容器环境变量。
 
 ### Make 部署命令
 

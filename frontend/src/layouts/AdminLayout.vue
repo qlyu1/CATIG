@@ -18,6 +18,7 @@ import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 
 import LogoMark from '@/components/common/LogoMark.vue'
+import AppFooter from '@/components/layout/AppFooter.vue'
 import { useAppPreferences } from '@/composables/useAppPreferences'
 import { getApiErrorCode } from '@/api/http'
 import { useAdminStore } from '@/stores/admin'
@@ -182,9 +183,12 @@ async function logout(): Promise<void> {
       </div>
     </aside>
 
-    <main class="admin-main">
-      <RouterView />
-    </main>
+    <div class="admin-main">
+      <main class="admin-content">
+        <RouterView />
+      </main>
+      <AppFooter />
+    </div>
   </div>
 </template>
 
@@ -347,7 +351,8 @@ async function logout(): Promise<void> {
 
 .admin-utilities { display: flex; flex-wrap: wrap; gap: 0.35rem; }
 .admin-utilities :deep(.n-button) { padding-inline: 0.4rem; }
-.admin-main { min-width: 0; padding: clamp(1.25rem, 3vw, 2.5rem); }
+.admin-main { display: flex; flex-direction: column; min-width: 0; padding: clamp(1.25rem, 3vw, 2.5rem); }
+.admin-content { flex: 1; min-width: 0; }
 
 @media (min-width: 1680px) {
   .admin-shell { grid-template-columns: 17rem minmax(0, 1fr); }

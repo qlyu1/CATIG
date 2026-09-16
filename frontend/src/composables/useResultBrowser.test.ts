@@ -40,6 +40,29 @@ it('debounces searches and discards late pages after filter or task changes', as
   await flushPromises()
   expect(browser.data.value?.items).toEqual([])
 })
+it.each(['partial', 'failed', 'all'] as const)('opens %s genes on page one with no stale or pending search requests', async status => {
+  vi.useFakeTimers()
+  const { browser } = setup()
+  await flushPromises()
+  browser.query.value = 'MYH7'
+  await vi.advanceTimersByTimeAsync(300)
+  browser.page.value = 3
+  await flushPromises()
+  browser.query.value = 'PENDING'
+  await vi.advanceTimersByTimeAsync(100)
+  const before = api.getResultGenes.mock.calls.length
+  browser.showGenes(status)
+  await flushPromises()
+  expect(browser.query.value).toBe('')
+  expect(browser.status.value).toBe(status)
+  expect(browser.page.value).toBe(1)
+  expect(api.getResultGenes).toHaveBeenCalledTimes(before + 1)
+  expect(api.getResultGenes).toHaveBeenLastCalledWith('tsk_a', 'tat_a', { q: '', status, page: 1, pageSize: 20 }, expect.any(AbortSignal))
+  await vi.advanceTimersByTimeAsync(500)
+  expect(api.getResultGenes).toHaveBeenCalledTimes(before + 1)
+  expect(api.getResultGene).not.toHaveBeenCalled()
+  expect(api.exportResultCsv).not.toHaveBeenCalled()
+})
 it('cancels gene details on close and skips detail queries for excluded genes', async () => {
   const { browser } = setup()
   const pending = deferred<unknown>()

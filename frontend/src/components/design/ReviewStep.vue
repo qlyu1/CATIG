@@ -76,7 +76,6 @@ function warningLabel(code: string): string {
         <span class="step-badge">{{ $t('design.stepLabel', { index: '04' }) }}</span>
         <h1>{{ $t('design.review.title') }}</h1>
       </div>
-      <p>{{ $t('design.review.description') }}</p>
     </header>
 
     <template v-if="props.specification && props.preflight">
@@ -230,7 +229,6 @@ function warningLabel(code: string): string {
       >
         <div>
           <strong>{{ $t('design.review.limitationsConfirmed', { count: acknowledgedWarningCount }) }}</strong>
-          <span>{{ $t('design.review.limitationsHelp') }}</span>
         </div>
         <div>
           <NTag

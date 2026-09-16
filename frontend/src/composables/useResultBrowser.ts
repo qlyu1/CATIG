@@ -1,12 +1,14 @@
 import { onUnmounted, ref, shallowRef, watch } from 'vue'
-import { refDebounced } from '@vueuse/core'
+import { useTimeoutFn } from '@vueuse/core'
 import { getApiErrorCode } from '@/api/http'
 import { exportResultCsv, getResultGene, getResultGenes } from '@/services/tasks'
 import type { GeneDesignResult, GeneResultPage, GeneResultRow, ResultGeneStatus } from '@/services/tasks'
 
 export function useResultBrowser(identity: () => { taskId: string; token: string }) {
   const query = ref('')
-  const search = refDebounced(query, 250)
+  const search = ref('')
+  const searchTimer = useTimeoutFn(() => { search.value = query.value }, 250, { immediate: false })
+  watch(query, () => searchTimer.start(), { flush: 'sync' })
   const status = ref<ResultGeneStatus>('all')
   const page = ref(1)
   const pageSize = ref(20)
@@ -97,7 +99,14 @@ export function useResultBrowser(identity: () => { taskId: string; token: string
     }
   }
 
-  function resetFilters() { query.value = ''; status.value = 'all'; page.value = 1 }
+  function showGenes(nextStatus: ResultGeneStatus) {
+    query.value = ''
+    searchTimer.stop()
+    search.value = ''
+    status.value = nextStatus
+    page.value = 1
+  }
+  function resetFilters() { showGenes('all') }
   watch([search, status, pageSize], () => { page.value = 1 }, { flush: 'sync' })
   watch([search, status, pageSize, page], () => { void load() })
   watch([() => identity().taskId, () => identity().token], () => {
@@ -111,5 +120,5 @@ export function useResultBrowser(identity: () => { taskId: string; token: string
     listController?.abort(); detailController?.abort(); exportController?.abort()
   })
   return { query, status, page, pageSize, data, loading, error, activeGene, detail, detailLoading, detailError,
-    exporting, exportError, load, openGene, closeDetail, download, resetFilters }
+    exporting, exportError, load, openGene, closeDetail, download, resetFilters, showGenes }
 }

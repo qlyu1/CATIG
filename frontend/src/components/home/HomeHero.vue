@@ -53,9 +53,6 @@ const router = useRouter()
         {{ t('navigation.tasks') }}
       </NButton>
     </div>
-    <p class="hero__example-note">
-      {{ t('home.exampleNote') }}
-    </p>
   </section>
 </template>
 
@@ -68,7 +65,6 @@ h1 { margin: 0; color: var(--text-strong); font-size: clamp(1.8rem, 2.8vw, 2.5re
 .supported-scope li + li { padding-inline-start: 1.25rem; border-inline-start: 1px solid var(--border-strong); }
 .hero__actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.75rem; margin-block-start: 1.5rem; }
 .hero__actions :deep(.n-button) { min-width: 8.5rem; padding-inline: 1.25rem; }
-.hero__example-note { margin: 0.8rem 0 0; color: var(--text-muted); font-size: 0.73rem; line-height: 1.7; }
 @media (max-width: 540px) {
   .hero { padding-block: 2.25rem 2rem; }
   .hero__description { font-size: 0.88rem; }

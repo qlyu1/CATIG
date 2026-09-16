@@ -265,7 +265,7 @@ function updateTssPolicy(value: TssPolicy): void {
           <article>
             <span>{{ $t('design.strategy.limitations') }}</span>
             <strong>{{ warningCount }}</strong>
-            <small>{{ $t('design.strategy.limitationsHelp') }}</small>
+            <small v-if="props.preflight.required_warning_codes.length && !props.warningsAcknowledged">{{ $t('design.strategy.limitationsHelp') }}</small>
           </article>
         </div>
 

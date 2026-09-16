@@ -4,7 +4,7 @@ import { useI18n } from 'vue-i18n'
 import { Download, Search } from '@vicons/tabler'
 import { NAlert, NButton, NDataTable, NDrawer, NDrawerContent, NDropdown, NIcon, NInput, NPagination, NRadioButton, NRadioGroup, NSelect, NSkeleton, NTabPane, NTabs, NTag } from 'naive-ui'
 import type { DataTableColumns } from 'naive-ui'
-import type { DesignTaskSnapshot, GeneResultRow, QcDocument, ResultOverview } from '@/services/tasks'
+import type { DesignTaskSnapshot, GeneResultRow, QcDocument, ResultGeneStatus, ResultOverview } from '@/services/tasks'
 import { useResultBrowser } from '@/composables/useResultBrowser'
 import EvidenceSourceTag from '@/components/common/EvidenceSourceTag.vue'
 import TaskQcPanel from './TaskQcPanel.vue'
@@ -19,6 +19,11 @@ const props = defineProps<{
 const emit = defineEmits<{ downloadArchive: [] }>()
 const { t, te } = useI18n()
 const browser = useResultBrowser(() => ({ taskId: props.result.task_id, token: props.accessToken }))
+const activeTab = ref('results')
+function showGenes(status: ResultGeneStatus) {
+  browser.showGenes(status)
+  activeTab.value = 'results'
+}
 const guideTab = ref<'selected' | 'backup'>('selected')
 const guideSelectionTheme = {
   buttonHeightSmall: '32px',
@@ -91,6 +96,7 @@ const columns = computed<DataTableColumns<GeneResultRow>>(() => [
       {{ t('resultBrowser.exportError', { code: browser.exportError.value || archiveErrorCode }) }}
     </NAlert>
     <NTabs
+      v-model:value="activeTab"
       type="line"
       size="medium"
       class="result-tabs"
@@ -201,7 +207,11 @@ const columns = computed<DataTableColumns<GeneResultRow>>(() => [
         :tab="t('resultBrowser.qc')"
         display-directive="show:lazy"
       >
-        <TaskQcPanel :qc="qc" />
+        <TaskQcPanel
+          :qc="qc"
+          :result="result"
+          @show-genes="showGenes"
+        />
       </NTabPane>
       <NTabPane
         name="configuration"

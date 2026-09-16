@@ -67,7 +67,6 @@ export default {
     eyebrow: 'Vivo-sgRNA',
     title: '面向基因功能研究的\nsgRNA 文库设计',
     description: '提交基因列表，完成候选筛选与脱靶评估，集中查看序列、评分和质控报告。',
-    exampleNote: '可在新建流程中载入示例，从已有配置开始。',
     supported: '支持范围',
     scope: {
       human: '人 · hg38', mouse: '小鼠 · mm10',
@@ -127,17 +126,16 @@ export default {
     },
     actions: {
       back: '上一步',
-      continueTargets: '@:design.steps.targets',
+      continueTargets: '下一步：@:design.steps.targets',
       resolveTargets: '识别基因',
-      continueStrategy: '@:design.steps.strategy',
+      continueStrategy: '下一步：@:design.steps.strategy',
       runPreflight: '检查配置',
       runAgain: '重新检查',
-      continueReview: '@:design.steps.review',
+      continueReview: '下一步：@:design.steps.review',
       submitTask: '提交任务',
     },
     experiment: {
       title: '@:design.steps.experiment',
-      description: '填写任务名称，选择物种和设计模式。',
       projectName: '任务名称',
       projectPlaceholder: '例如：Cardiac CRISPRi screen',
       species: '物种与参考组装',
@@ -178,9 +176,8 @@ export default {
     },
     targets: {
       title: '@:design.steps.targets',
-      description: '每行输入一个基因符号、Ensembl gene ID 或 UniProt 蛋白 ID，识别后核对对应基因。',
+      description: '每行输入一个基因符号（MYH7）、Ensembl 基因 ID（ENSG00000092054）或 UniProt 蛋白 ID（P12883）。',
       resolved: '已识别',
-      catalogScope: '支持三种输入：基因符号（MYH7）、Ensembl 基因 ID（ENSG00000092054）和 UniProt 蛋白 ID（P12883）。',
       inputLabel: '基因 / 蛋白 ID 列表',
       loadExampleGenes: '加载示例基因',
       upload: '导入列表',
@@ -203,7 +200,6 @@ export default {
         changed: '读取期间列表发生变化，请重新导入文件。',
       },
       placeholder: 'P12883\nTP53\nGATA4',
-      deduplicateNote: '自动去除空行与重复输入；匹配到同一基因的条目在提交时合并',
       editToResolve: '请核对 ID、所选物种和本地注释范围，或改用对应基因的 Ensembl gene ID 后重新识别。',
       ambiguousHelp: '匹配到多个基因。请使用唯一 Ensembl gene ID 后重新识别。',
       lookupFailed: '蛋白查询失败',
@@ -212,7 +208,7 @@ export default {
       unfinished: '未完成',
       unfinishedHelp: '此项尚未完成识别。可继续识别，或仅使用已识别的基因进入下一步。',
       inactive: '条目已失效',
-      selectionSummary: '本次使用 {count} 个基因 · {excluded} 项未纳入设计',
+      excludedSummary: '{count} 项未纳入设计',
       unsubmitted: '输入框中有新增条目，请先识别或清除。',
       partialHelp: '识别未全部完成，可继续识别或使用已有结果。',
       continuePartial: '使用已识别结果继续',
@@ -423,7 +419,6 @@ export default {
     },
     review: {
       title: '@:design.steps.review',
-      description: '核对任务配置与基因清单，确认后提交。',
       readyTitle: '配置检查已通过',
       project: '任务名称',
       experiment: '实验',
@@ -474,7 +469,6 @@ export default {
       algorithmProfile: '算法配置版本',
       preflightValidUntil: '提交前检查有效至',
       limitationsConfirmed: '已确认 {count} 项任务提示',
-      limitationsHelp: '确认记录随任务配置保存，供结果复核。',
       saveRequired: '草稿尚未成功保存。完成保存后才能提交任务。',
       submitNote: '提交后参数和固定版本不可修改',
       notificationEmail: '任务完成通知邮箱（选填）',
@@ -713,7 +707,7 @@ export default {
       },
       qc: {
         overall: '总体 QC',
-        description: '每一项检查都来自本次真实算法运行；状态、证据与固定版本共同决定结果是否可用于后续实验评审。',
+        description: '检查本次任务的输入、靶点证据、候选过滤、脱靶计算与文库配额。通过仅表示相应计算检查完成，不代表已验证实验安全性或有效性。',
         checkStatus: {
           not_run: '未执行',
           pass: '通过',
@@ -729,16 +723,53 @@ export default {
           reproducibility: '可复现性',
         },
         codes: {
-          CRISPRITZ_CFD_NOT_RUN: '没有合格候选进入脱靶计算',
-          REGULATORY_CONTEXT_UNAVAILABLE: '部分入选候选的邻近 TSS 注释未能评估',
-          REGULATORY_WINDOW_OVERLAP: '入选候选与其他基因的 TSS 窗口重叠，请复核证据',
-          REGULATORY_CONTEXT_ASSESSED: '已检查入选候选，当前注释与窗口范围内未发现重叠',
-          SPECIFICATION_VALID: '版本化任务规范已通过校验',
-          TARGET_EVIDENCE_EVALUATED: '已评估每个基因的靶点证据及注释来源',
-          GUIDE_FILTERS_APPLIED: '在特异性评估前已应用序列与位置过滤规则',
-          CRISPRITZ_CFD_COMPLETE: '短名单内全部序列均已完成 CRISPRitz 与 CFD 评分',
-          FINAL_SELECTION_COMPLETE: '最终选择已在特异性评估完成后执行',
-          VERSIONS_PINNED: '结果已固定算法版本与参考资源版本',
+          CRISPRITZ_CFD_NOT_RUN: {
+            title: '脱靶计算', not_run: '没有合格候选进入脱靶计算。',
+          },
+          REGULATORY_CONTEXT_UNAVAILABLE: {
+            title: '邻近 TSS 检查', warning: '部分入选候选的邻近 TSS 注释未能评估，无法据此排除窗口重叠。',
+          },
+          REGULATORY_WINDOW_OVERLAP: {
+            title: '邻近 TSS 检查', warning: '入选候选与其他基因的 TSS 窗口重叠，请复核注释重叠证据。',
+          },
+          REGULATORY_CONTEXT_ASSESSED: {
+            title: '邻近 TSS 检查', pass: '已检查入选候选，当前注释与窗口范围内未发现重叠。',
+          },
+          SPECIFICATION_VALID: {
+            title: '任务规范校验', pass: '版本化任务规范已通过校验。跳过的基因未进入本次设计，不计为设计失败。',
+          },
+          TARGET_EVIDENCE_EVALUATED: {
+            title: '靶点证据',
+            pass: '本次设计的基因均有可用靶点证据，已评估相应注释来源。',
+            fail: '部分基因缺少可用靶点证据，请在基因详情中核对 TSS 或转录本证据。',
+          },
+          GUIDE_FILTERS_APPLIED: {
+            title: '候选过滤',
+            pass: '在特异性评估前已应用序列与位置过滤规则。候选总数包含未通过过滤的候选。',
+            not_run: '没有候选进入序列与位置过滤，未执行过滤检查。',
+          },
+          CRISPRITZ_CFD_COMPLETE: {
+            title: '脱靶计算', pass: '实际评估序列已完成 CRISPRitz 搜索与 CFD 评分；计算完成不代表脱靶风险合格。',
+          },
+          FINAL_SELECTION_COMPLETE: {
+            title: '文库配额',
+            pass: '本次设计的基因均已满足请求的 Guide 配额。',
+            warning: '部分基因的 Guide 配额不足或没有可入选候选，请查看对应基因结果。',
+            fail: '本次没有入选序列，未形成可供审阅的文库。请查看基因结果中的原因。',
+          },
+          VERSIONS_PINNED: {
+            title: '版本记录', pass: '结果已固定算法版本与参考资源版本。',
+          },
+        },
+        evidence: {
+          checked: '已检查基因：{value}', targets: '进入设计：{value}', skipped: '已跳过：{value}',
+          candidates: '候选总数：{value}', assessed: '实际评估的去重序列：{value}', mismatches: '本任务最大错配数：{value}',
+          designed: '配额满足基因：{value}', partial: '配额不足基因：{value}', failed: '无可入选候选基因：{value}', selected: '入选序列：{value}',
+          algorithm: '算法：{value}', version: '版本：{value}', reference: '参考资源：{value}',
+        },
+        actions: {
+          partial: '查看配额不足基因', failed: '查看无可用候选基因', genes: '查看基因结果',
+          tssHelp: '打开基因详情，核对邻近 TSS 注释与窗口重叠。此入口显示全部基因。',
         },
       },
       files: {

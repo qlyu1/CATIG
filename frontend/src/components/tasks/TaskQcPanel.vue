@@ -1,13 +1,15 @@
 <script setup lang="ts">
-import { NTag } from 'naive-ui'
+import { NButton, NTag } from 'naive-ui'
 import { useI18n } from 'vue-i18n'
 
-import type { QcDocument } from '@/services/tasks'
+import type { QcDocument, ResultOverview } from '@/services/tasks'
 import { resultLimitationKeys } from '@/constants/resultLimitations'
 
 const props = defineProps<{
   qc: QcDocument
+  result: ResultOverview
 }>()
+const emit = defineEmits<{ showGenes: [status: 'all' | 'partial' | 'failed'] }>()
 
 const { t, te } = useI18n()
 
@@ -19,8 +21,38 @@ function statusType(status: QcDocument['checks'][number]['status']) {
 }
 
 function checkTitle(code: string, fallback: string): string {
-  const key = `task.results.qc.codes.${code}`
+  const key = `task.results.qc.codes.${code}.title`
   return te(key) ? t(key) : fallback
+}
+
+function explanation(check: QcDocument['checks'][number]): string {
+  const key = `task.results.qc.codes.${check.code}.${check.status}`
+  return te(key) ? t(key) : ''
+}
+
+function evidence(code: string): string[] {
+  const { summary, off_target: offTarget } = props.result
+  let entries: [string, string | number | undefined][] = []
+  if (code === 'SPECIFICATION_VALID') entries = [
+    ['checked', props.result.checked_target_count], ['targets', summary.target_count], ['skipped', props.result.skipped_target_count],
+  ]
+  if (code === 'GUIDE_FILTERS_APPLIED') entries = [['candidates', summary.candidate_count]]
+  if (code === 'CRISPRITZ_CFD_COMPLETE' || code === 'CRISPRITZ_CFD_NOT_RUN') entries = [
+    ['assessed', offTarget.searched_guide_count], ['mismatches', offTarget.maximum_mismatches],
+  ]
+  if (code === 'FINAL_SELECTION_COMPLETE') entries = [
+    ['designed', summary.designed_target_count], ['partial', summary.partial_target_count],
+    ['failed', summary.failed_target_count], ['selected', summary.selected_guide_count],
+  ]
+  if (code === 'VERSIONS_PINNED') entries = [
+    ['algorithm', props.result.algorithm_profile_id], ['version', props.result.algorithm_profile_version],
+    ['reference', props.result.reference_release_id],
+  ]
+  return entries.filter(([, value]) => value != null).map(([key, value]) => t(`task.results.qc.evidence.${key}`, { value: value! }))
+}
+
+function needsTssReview(check: QcDocument['checks'][number]): boolean {
+  return check.status === 'warning' && ['REGULATORY_CONTEXT_UNAVAILABLE', 'REGULATORY_WINDOW_OVERLAP'].includes(check.code)
 }
 
 function limitationText(value: string): string {
@@ -43,8 +75,10 @@ function limitationText(value: string): string {
       <li
         v-for="check in props.qc.checks"
         :key="check.code"
+        class="qc-item"
       >
-        <div class="qc-status">
+        <header class="qc-item-heading">
+          <h4>{{ checkTitle(check.code, check.title) }}</h4>
           <NTag
             :type="statusType(check.status)"
             :bordered="false"
@@ -52,12 +86,55 @@ function limitationText(value: string): string {
           >
             {{ $t(`task.results.qc.checkStatus.${check.status}`) }}
           </NTag>
+        </header>
+        <div class="qc-item-body">
+          <p v-if="explanation(check)">
+            {{ explanation(check) }}
+          </p>
+          <div
+            v-if="evidence(check.code).length"
+            class="qc-evidence"
+          >
+            <span
+              v-for="item in evidence(check.code)"
+              :key="item"
+            >{{ item }}</span>
+          </div>
+          <div
+            v-if="check.code === 'FINAL_SELECTION_COMPLETE' && (result.summary.partial_target_count > 0 || result.summary.failed_target_count > 0)"
+            class="qc-actions"
+          >
+            <NButton
+              v-if="result.summary.partial_target_count > 0"
+              size="small"
+              @click="emit('showGenes', 'partial')"
+            >
+              {{ t('task.results.qc.actions.partial') }}
+            </NButton>
+            <NButton
+              v-if="result.summary.failed_target_count > 0"
+              size="small"
+              @click="emit('showGenes', 'failed')"
+            >
+              {{ t('task.results.qc.actions.failed') }}
+            </NButton>
+          </div>
+          <template v-if="needsTssReview(check)">
+            <p>{{ t('task.results.qc.actions.tssHelp') }}</p>
+            <div class="qc-actions">
+              <NButton
+                size="small"
+                @click="emit('showGenes', 'all')"
+              >
+                {{ t('task.results.qc.actions.genes') }}
+              </NButton>
+            </div>
+          </template>
         </div>
-        <div>
+        <footer class="qc-item-meta">
           <span>{{ $t(`task.results.qc.category.${check.category}`) }}</span>
-          <strong>{{ checkTitle(check.code, check.title) }}</strong>
           <code>{{ check.code }}</code>
-        </div>
+        </footer>
       </li>
     </ol>
 
@@ -83,19 +160,28 @@ function limitationText(value: string): string {
 .qc-panel h3 { margin: 0; color: var(--text-strong); font-size: 1.3rem; }
 .qc-panel > header p { max-width: 34rem; margin: 0; color: var(--text-muted); font-size: 0.78rem; line-height: 1.55; }
 .qc-list { display: grid; gap: 0; margin: 0; padding: 0; list-style: none; }
-.qc-list li { display: grid; grid-template-columns: 6rem minmax(0, 1fr); gap: 1rem; align-items: start; padding-block: 1rem; border-block-end: 1px solid var(--border-subtle); }
+.qc-list li { display: grid; gap: 0.55rem; min-width: 0; padding-block: 1rem; border-block-end: 1px solid var(--border-subtle); }
 .qc-list li:first-child { padding-block-start: 0; }
 .qc-list li:last-child { border-block-end: 0; }
-.qc-list li > div:last-child { display: grid; gap: 0.25rem; }
-.qc-list span { color: var(--text-soft); font-size: 0.68rem; }
-.qc-list strong { color: var(--text-strong); font-size: 0.86rem; }
-.qc-list code { color: var(--text-muted); font-size: 0.65rem; }
+.qc-item-heading { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; min-width: 0; }
+.qc-item-heading h4 { min-width: 0; margin: 0; color: var(--text-strong); font-size: 0.86rem; line-height: 1.5; text-wrap: balance; overflow-wrap: anywhere; }
+.qc-item-heading :deep(.n-tag) { flex-shrink: 0; }
+.qc-item-body { display: grid; gap: 0.35rem; min-width: 0; }
+.qc-item-body:empty { display: none; }
+.qc-list p { margin: 0; color: var(--text-muted); font-size: 0.78rem; line-height: 1.55; text-wrap: pretty; }
+.qc-evidence { display: flex; flex-wrap: wrap; gap: 0.25rem 1rem; margin-block: 0.25rem; font-variant-numeric: tabular-nums; }
+.qc-evidence span { color: var(--text-muted); font-size: 0.74rem; overflow-wrap: anywhere; }
+.qc-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-block: 0.35rem; }
+.qc-actions :deep(.n-button) { height: auto; min-height: 28px; max-width: 100%; padding-block: 0.35rem; }
+.qc-actions :deep(.n-button__content) { white-space: normal; text-align: start; }
+.qc-item-meta { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.2rem 0.65rem; color: var(--text-soft); font-size: 0.68rem; }
+.qc-item-meta code { min-width: 0; font-size: 0.65rem; overflow-wrap: anywhere; }
 .qc-limitations { padding: 1.1rem; border-radius: var(--radius-card); background: color-mix(in srgb, #e7a23b 9%, transparent); }
 .qc-limitations h4 { margin: 0 0 0.55rem; color: var(--text-strong); font-size: 0.82rem; }
 .qc-limitations ul { display: grid; gap: 0.35rem; margin: 0; padding-inline-start: 1.1rem; color: var(--text-muted); font-size: 0.76rem; line-height: 1.5; }
 
 @media (max-width: 640px) {
   .qc-panel > header { align-items: start; flex-direction: column; }
-  .qc-list li { grid-template-columns: 1fr; gap: 0.55rem; }
+  .qc-item-heading { align-items: flex-start; }
 }
 </style>

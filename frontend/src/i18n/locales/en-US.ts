@@ -67,7 +67,6 @@ export default {
     eyebrow: 'Vivo-sgRNA',
     title: 'sgRNA library design\nfor functional genomics',
     description: 'Start with a gene list. Select candidates, assess off-target sites, and review sequences, scores, and quality reports in one workspace.',
-    exampleNote: 'Configuration examples are available in the design workflow.',
     supported: 'Supported scope',
     scope: {
       human: 'Human · hg38', mouse: 'Mouse · mm10',
@@ -127,17 +126,16 @@ export default {
     },
     actions: {
       back: 'Back',
-      continueTargets: '@:design.steps.targets',
+      continueTargets: 'Next: @:design.steps.targets',
       resolveTargets: 'Identify genes',
-      continueStrategy: '@:design.steps.strategy',
+      continueStrategy: 'Next: @:design.steps.strategy',
       runPreflight: 'Check configuration',
       runAgain: 'Check again',
-      continueReview: '@:design.steps.review',
+      continueReview: 'Next: @:design.steps.review',
       submitTask: 'Submit task',
     },
     experiment: {
       title: '@:design.steps.experiment',
-      description: 'Name the task and select the organism and design mode.',
       projectName: 'Task name',
       projectPlaceholder: 'For example: Cardiac CRISPRi screen',
       species: 'Organism and reference assembly',
@@ -178,9 +176,8 @@ export default {
     },
     targets: {
       title: '@:design.steps.targets',
-      description: 'Enter one gene symbol, Ensembl gene ID, or UniProt protein ID per line, then review the matched genes.',
+      description: 'Enter one gene symbol (MYH7), Ensembl gene ID (ENSG00000092054), or UniProt protein ID (P12883) per line.',
       resolved: 'identified',
-      catalogScope: 'Three input types are supported: gene symbols (MYH7), Ensembl gene IDs (ENSG00000092054), and UniProt protein IDs (P12883).',
       inputLabel: 'Gene / protein ID list',
       loadExampleGenes: 'Load example genes',
       upload: 'Import list',
@@ -203,7 +200,6 @@ export default {
         changed: 'The list changed while reading the file. Import it again.',
       },
       placeholder: 'P12883\nTP53\nGATA4',
-      deduplicateNote: 'Blank lines and duplicate inputs are removed; matches to the same gene are merged for submission',
       editToResolve: 'Check the ID, selected species, and local annotation coverage, or enter the corresponding Ensembl gene ID and try again.',
       ambiguousHelp: 'Multiple genes match this entry. Use a unique Ensembl gene ID and identify genes again.',
       lookupFailed: 'Protein query failed',
@@ -212,7 +208,7 @@ export default {
       unfinished: 'Incomplete',
       unfinishedHelp: 'This entry has not finished identification. Resume identification or continue with identified genes only.',
       inactive: 'Inactive entry',
-      selectionSummary: '{count} unique genes selected · {excluded} entries excluded',
+      excludedSummary: '{count} entries excluded',
       unsubmitted: 'New entries remain in the input. Identify or clear them first.',
       partialHelp: 'Identification is incomplete. Resume or continue with the available results.',
       continuePartial: 'Continue with identified genes',
@@ -423,7 +419,6 @@ export default {
     },
     review: {
       title: '@:design.steps.review',
-      description: 'Review the task settings and gene list before submitting.',
       readyTitle: 'Configuration checks passed',
       project: 'Task name',
       experiment: 'Experiment',
@@ -474,7 +469,6 @@ export default {
       algorithmProfile: 'Algorithm profile version',
       preflightValidUntil: 'Pre-submission check valid until',
       limitationsConfirmed: 'Acknowledged task findings: {count}',
-      limitationsHelp: 'Acknowledgements are saved with the task settings for review.',
       saveRequired: 'The draft has not been saved successfully. Submission becomes available after the draft is saved.',
       submitNote: 'Parameters and pinned versions are immutable after submission',
       notificationEmail: 'Task completion email (optional)',
@@ -713,7 +707,7 @@ export default {
       },
       qc: {
         overall: 'Overall QC',
-        description: 'Each check comes from this scientific run. Status, evidence, and pinned versions determine whether the result is ready for experimental review.',
+        description: 'Checks cover task input, target evidence, candidate filtering, off-target computation, and library quotas. Passing a computational check does not establish experimental safety or efficacy.',
         checkStatus: {
           not_run: 'Not run',
           pass: 'Pass',
@@ -729,16 +723,53 @@ export default {
           reproducibility: 'Reproducibility',
         },
         codes: {
-          CRISPRITZ_CFD_NOT_RUN: 'No eligible candidate entered off-target assessment',
-          REGULATORY_CONTEXT_UNAVAILABLE: 'Neighboring TSS annotation was unavailable for some selected guides',
-          REGULATORY_WINDOW_OVERLAP: 'Selected guides overlap other genes’ TSS windows; review the evidence',
-          REGULATORY_CONTEXT_ASSESSED: 'Selected guides were checked; no overlap found within the annotation and window',
-          SPECIFICATION_VALID: 'The versioned specification passed validation',
-          TARGET_EVIDENCE_EVALUATED: 'Target evidence and annotation sources were evaluated for every gene',
-          GUIDE_FILTERS_APPLIED: 'Sequence and position filters were applied before specificity assessment',
-          CRISPRITZ_CFD_COMPLETE: 'Every shortlisted sequence completed CRISPRitz and CFD scoring',
-          FINAL_SELECTION_COMPLETE: 'Final selection was performed after specificity assessment',
-          VERSIONS_PINNED: 'Algorithm and reference releases are pinned in the result',
+          CRISPRITZ_CFD_NOT_RUN: {
+            title: 'Off-target computation', not_run: 'No eligible candidate entered off-target assessment.',
+          },
+          REGULATORY_CONTEXT_UNAVAILABLE: {
+            title: 'Neighboring TSS check', warning: 'Neighboring TSS annotation could not be assessed for some selected guides, so window overlaps cannot be ruled out.',
+          },
+          REGULATORY_WINDOW_OVERLAP: {
+            title: 'Neighboring TSS check', warning: 'Selected guides overlap other genes’ TSS windows. Review the annotated overlap evidence.',
+          },
+          REGULATORY_CONTEXT_ASSESSED: {
+            title: 'Neighboring TSS check', pass: 'Selected guides were checked; no overlap was found within the current annotation and window.',
+          },
+          SPECIFICATION_VALID: {
+            title: 'Task specification', pass: 'The versioned specification passed validation. Skipped genes did not enter this design and are not counted as design failures.',
+          },
+          TARGET_EVIDENCE_EVALUATED: {
+            title: 'Target evidence',
+            pass: 'Genes in this design have usable target evidence, and their annotation sources have been evaluated.',
+            fail: 'Some genes lack usable target evidence. Review their TSS or transcript evidence in gene details.',
+          },
+          GUIDE_FILTERS_APPLIED: {
+            title: 'Candidate filtering',
+            pass: 'Sequence and position filters were applied before specificity assessment. The candidate total includes candidates that did not pass filtering.',
+            not_run: 'No candidates entered sequence and position filtering; the filtering check was not run.',
+          },
+          CRISPRITZ_CFD_COMPLETE: {
+            title: 'Off-target computation', pass: 'Assessed sequences completed CRISPRitz searches and CFD scoring. Completion does not establish acceptable off-target risk.',
+          },
+          FINAL_SELECTION_COMPLETE: {
+            title: 'Library quotas',
+            pass: 'Genes in this design all meet the requested guide quota.',
+            warning: 'Some genes have fewer guides than requested or no eligible candidates. Review the corresponding gene results.',
+            fail: 'No guides were selected, so no library is available for review. See gene results for the reasons.',
+          },
+          VERSIONS_PINNED: {
+            title: 'Version record', pass: 'Algorithm and reference releases are pinned in the result.',
+          },
+        },
+        evidence: {
+          checked: 'Genes checked: {value}', targets: 'Entered design: {value}', skipped: 'Skipped: {value}',
+          candidates: 'Candidate total: {value}', assessed: 'Unique sequences assessed: {value}', mismatches: 'Maximum mismatches for this task: {value}',
+          designed: 'Genes meeting quota: {value}', partial: 'Genes below quota: {value}', failed: 'Genes with no eligible candidates: {value}', selected: 'Selected guides: {value}',
+          algorithm: 'Algorithm: {value}', version: 'Version: {value}', reference: 'Reference: {value}',
+        },
+        actions: {
+          partial: 'View genes below quota', failed: 'View genes with no eligible candidates', genes: 'View gene results',
+          tssHelp: 'Open gene details to review neighboring TSS annotations and window overlaps. This action shows all genes.',
         },
       },
       files: {

@@ -58,7 +58,7 @@ const selection = computed(() => geneSelectionSummary(props.resolution?.results 
 
 <template>
   <section class="step-panel">
-    <header class="step-header step-header--with-metric">
+    <header class="step-header">
       <div>
         <div class="step-title-row">
           <span class="step-badge">{{ $t('design.stepLabel', { index: '02' }) }}</span>
@@ -66,19 +66,7 @@ const selection = computed(() => geneSelectionSummary(props.resolution?.results 
         </div>
         <p>{{ $t('design.targets.description') }}</p>
       </div>
-      <div class="header-metric">
-        <strong>{{ resolvedCount }}</strong>
-        <span>/ {{ total }} {{ $t('design.targets.resolved') }}</span>
-      </div>
     </header>
-
-    <NAlert
-      type="warning"
-      :bordered="false"
-      class="catalog-alert"
-    >
-      {{ $t('design.targets.catalogScope') }}
-    </NAlert>
 
     <div class="target-entry-grid">
       <div class="target-entry-editor">
@@ -105,7 +93,19 @@ const selection = computed(() => geneSelectionSummary(props.resolution?.results 
           >
             {{ $t('design.targets.loadExampleGenes') }}
           </NButton>
-          <span class="target-input-count">{{ $t('design.targets.tableTotal', { count: total }) }}</span>
+          <div class="target-input-submit">
+            <span class="target-input-count">{{ $t('design.targets.tableTotal', { count: total }) }}</span>
+            <NButton
+              :type="props.ready ? 'default' : 'primary'"
+              :secondary="props.ready"
+              size="small"
+              :loading="importing && !!props.targetText.trim()"
+              :disabled="!props.targetText.trim() || props.inputCount === 0 || props.busyAction !== null"
+              @click="emit('resolve')"
+            >
+              {{ $t('design.actions.resolveTargets') }}
+            </NButton>
+          </div>
         </div>
       </div>
       <div class="target-entry-upload">
@@ -164,10 +164,6 @@ const selection = computed(() => geneSelectionSummary(props.resolution?.results 
         </p>
       </div>
     </div>
-    <div class="input-meta">
-      <span>{{ $t('design.targets.deduplicateNote') }}</span>
-    </div>
-
     <NAlert
       v-if="props.errorCode"
       type="error"
@@ -178,24 +174,59 @@ const selection = computed(() => geneSelectionSummary(props.resolution?.results 
         : $t('design.errorWithCode', { code: props.errorCode }) }}
     </NAlert>
 
-    <p
-      v-if="props.busyAction === 'resolving' && props.resolutionProgress"
-      class="input-meta"
-      role="status"
-      style="font-variant-numeric: tabular-nums"
-    >
-      {{ $t(`design.targets.progress.${props.resolutionProgress.phase}`, {
-        completed: props.resolutionProgress.completed, total: props.resolutionProgress.total,
-      }) }}
-      <span>{{ $t('design.targets.summary', { resolved: resolvedCount, issues: issuesCount }) }}</span>
-    </p>
-
     <TargetResolutionTable
-      v-if="props.resolution"
-      :results="props.resolution.results"
+      v-if="props.resolution || importing"
+      :results="props.resolution?.results ?? []"
       :busy="importing"
       @retry="emit('retry')"
-    />
+    >
+      <template #actions>
+        <NButton
+          v-if="props.resolution?.results.length"
+          type="warning"
+          size="small"
+          :disabled="props.busyAction !== null"
+          @click="confirmClear = true"
+        >
+          {{ $t('design.targets.clear') }}
+        </NButton>
+      </template>
+      <template #progress>
+        <div
+          v-if="importing || selection.unfinished > 0"
+          class="target-resolution-controls"
+        >
+          <p
+            v-if="importing"
+            class="target-resolution-progress"
+            role="status"
+          >
+            <span v-if="props.resolutionProgress">
+              {{ $t(`design.targets.progress.${props.resolutionProgress.phase}`, {
+                completed: props.resolutionProgress.completed, total: props.resolutionProgress.total,
+              }) }}
+            </span>
+            <span v-else>{{ $t('design.targets.uploadReading') }}</span>
+            <span>{{ $t('design.targets.summary', { resolved: resolvedCount, issues: issuesCount }) }}</span>
+          </p>
+          <NButton
+            v-if="importing"
+            size="small"
+            @click="emit('cancel')"
+          >
+            {{ $t('design.targets.cancel') }}
+          </NButton>
+          <NButton
+            v-else
+            size="small"
+            :disabled="props.busyAction !== null"
+            @click="emit('resume')"
+          >
+            {{ $t('design.targets.resume') }} ({{ selection.unfinished }})
+          </NButton>
+        </div>
+      </template>
+    </TargetResolutionTable>
 
     <NModal
       v-model:show="confirmClear"
@@ -208,11 +239,11 @@ const selection = computed(() => geneSelectionSummary(props.resolution?.results 
     />
 
     <div
-      v-if="props.resolution && !importing"
+      v-if="props.resolution && !importing && (selection.excluded > 0 || props.hasUnsubmittedTargets || props.resolution.complete === false)"
       class="input-meta"
       role="status"
     >
-      <span>{{ $t('design.targets.selectionSummary', { count: selection.genes, excluded: selection.excluded }) }}</span>
+      <span v-if="selection.excluded > 0">{{ $t('design.targets.excludedSummary', { count: selection.excluded }) }}</span>
       <span v-if="props.hasUnsubmittedTargets">{{ $t('design.targets.unsubmitted') }}</span>
       <span v-else-if="props.resolution.complete === false">{{ $t('design.targets.partialHelp') }}</span>
     </div>
@@ -226,37 +257,6 @@ const selection = computed(() => geneSelectionSummary(props.resolution?.results 
         {{ $t('design.actions.back') }}
       </NButton>
       <div>
-        <NButton
-          v-if="total > 0"
-          :disabled="props.busyAction !== null"
-          @click="confirmClear = true"
-        >
-          {{ $t('design.targets.clear') }}
-        </NButton>
-        <NButton
-          v-if="importing"
-          @click="emit('cancel')"
-        >
-          {{ $t('design.targets.cancel') }}
-        </NButton>
-        <NButton
-          v-else-if="props.targetText.trim() || !props.resolution"
-          :type="props.ready ? 'default' : 'primary'"
-          :secondary="props.ready"
-          size="large"
-          :loading="props.busyAction === 'resolving'"
-          :disabled="props.inputCount === 0 || importing || props.busyAction !== null"
-          @click="emit('resolve')"
-        >
-          {{ $t('design.actions.resolveTargets') }}
-        </NButton>
-        <NButton
-          v-if="!importing && selection.unfinished > 0"
-          :disabled="props.busyAction !== null"
-          @click="emit('resume')"
-        >
-          {{ $t('design.targets.resume') }} ({{ selection.unfinished }})
-        </NButton>
         <NButton
           :type="props.ready ? 'primary' : 'default'"
           :secondary="!props.ready"

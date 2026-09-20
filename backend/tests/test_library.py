@@ -28,13 +28,17 @@ def guide(index, *, rescue=False, score=0.8):
     )
 
 
-def run(sets, assess, quota=1):
+def run(sets, assess, quota=1, batch_size=4096):
     return assess_library(
-        tuple(sets), guides_per_gene=quota, policy=BalancedLibrarySelectionPolicy("test"), assess=assess
+        tuple(sets),
+        guides_per_gene=quota,
+        policy=BalancedLibrarySelectionPolicy("test"),
+        assess=assess,
+        batch_size=batch_size,
     )
 
 
-def test_standard_exhaustion_is_followed_by_rescue_with_identical_assessment():
+def test_all_admitted_candidates_are_assessed_before_selection():
     candidates = (*(guide(i) for i in range(21)), guide(21, rescue=True))
     calls = []
 
@@ -43,12 +47,12 @@ def test_standard_exhaustion_is_followed_by_rescue_with_identical_assessment():
         return {c.sequence: specificity(c.sequence, 100, exact_sites=1 if c.id == "g21" else 2) for c in batch}
 
     finals, scores = run([RegulatoryCandidateSet(gene(), (), candidates, ())], assess)
-    assert list(map(len, calls)) == [20, 1, 1]
+    assert list(map(len, calls)) == [22]
     assert finals[0].selected[0].candidate.id == "g21"
     assert len(scores) == 22
 
 
-def test_enough_standard_guides_skip_rescue_and_cache_duplicate_queries():
+def test_rescue_in_the_frozen_pool_is_assessed_even_when_standard_fills_the_quota():
     a, b = guide(1), guide(2, rescue=True)
     batches = []
 
@@ -57,9 +61,9 @@ def test_enough_standard_guides_skip_rescue_and_cache_duplicate_queries():
         return {c.sequence: specificity(c.sequence, 100) for c in batch}
 
     finals, _ = run([RegulatoryCandidateSet(gene(), (), (a, b), ())], assess)
-    assert len(batches) == 1 and batches[0] == (a,)
-    assert finals[0].selected[0].candidate == replace(a, shortlist_rank=a.local_rank)
-    assert next(e for e in finals[0].evaluations if e.candidate.id == b.id).decision == "not_assessed"
+    assert len(batches) == 1 and batches[0] == (a, b)
+    assert finals[0].selected[0].candidate == a
+    assert next(e for e in finals[0].evaluations if e.candidate.id == b.id).qc_passed is True
 
 
 def test_global_sequence_deduplication_refills_the_later_gene_deterministically():
@@ -79,18 +83,19 @@ def test_global_sequence_deduplication_refills_the_later_gene_deterministically(
     assert finals[1].selected[0].candidate.sequence == common.sequence
     assert len(seen) == len(set(seen)) == 2
     duplicate = next(e for e in finals[0].evaluations if e.candidate.sequence == common.sequence)
-    assert duplicate.decision == "rejected"
+    assert duplicate.decision == "eligible"
+    assert duplicate.qc_passed is True
     assert "LIBRARY_DUPLICATE_SEQUENCE" in duplicate.reason_codes
 
 
-def test_rescue_cannot_displace_available_standard_even_with_a_higher_score():
+def test_stage_b_uses_scores_without_a_second_rescue_priority_gate():
     standard, rescue = guide(1, score=0.1), guide(2, rescue=True, score=1)
     result = finalize_selection(
         RegulatoryCandidateSet(gene(), (), (standard, rescue), (standard, rescue)),
         {c.sequence: specificity(c.sequence, 100) for c in (standard, rescue)},
         guides_per_gene=1,
     )
-    assert result.selected[0].candidate.id == standard.id
+    assert result.selected[0].candidate.id == rescue.id
 
 
 def test_failed_filters_are_exported_but_never_assessed_or_selected():
@@ -116,7 +121,7 @@ def test_missing_scores_or_failed_later_round_abort_the_library():
         return {c.sequence: specificity(c.sequence, 100, exact_sites=2) for c in batch}
 
     with pytest.raises(RuntimeError, match="engine failed"):
-        run([cs], assess)
+        run([cs], assess, batch_size=20)
 
 
 def test_progress_counts_shared_sequences_for_each_admitted_gene_without_changing_results():
@@ -138,9 +143,10 @@ def test_progress_counts_shared_sequences_for_each_admitted_gene_without_changin
     assert observed == run(sets, assess)
     assert events[0].genes_for_assessment == 2
     searches = [event for event in events if event.phase == "searching"]
-    assert [(e.round_genes, e.round_sequences) for e in searches] == [(2, 1), (1, 1)]
+    assert [(e.round_genes, e.round_sequences) for e in searches] == [(2, 2)]
     assert searches[0].genes_with_scores == 0
-    assert searches[1].genes_with_scores == 2  # Scores exist, but G2 still needs another round.
+    assert searches[0].total_rounds == 1
+    assert searches[0].total_sequences == 2
     assert events[-1].genes_with_scores == 2
 
 

@@ -1,15 +1,15 @@
 <script setup lang="ts">
-import { computed, h, ref, watch } from 'vue'
+import { computed, h, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { Download, Search } from '@vicons/tabler'
-import { NAlert, NButton, NDataTable, NDrawer, NDrawerContent, NDropdown, NIcon, NInput, NPagination, NRadioButton, NRadioGroup, NSelect, NSkeleton, NTabPane, NTabs, NTag } from 'naive-ui'
+import { NAlert, NButton, NDataTable, NDrawer, NDrawerContent, NDropdown, NIcon, NInput, NModal, NPagination, NSelect, NTabPane, NTabs, NTag } from 'naive-ui'
 import type { DataTableColumns } from 'naive-ui'
 import type { DesignTaskSnapshot, GeneResultRow, QcDocument, ResultGeneStatus, ResultOverview } from '@/services/tasks'
 import { useResultBrowser } from '@/composables/useResultBrowser'
 import EvidenceSourceTag from '@/components/common/EvidenceSourceTag.vue'
 import TaskQcPanel from './TaskQcPanel.vue'
 import TaskResultOverview from './TaskResultOverview.vue'
-import TaskGuideResultsTable from './TaskGuideResultsTable.vue'
+import TaskGeneDetail from './TaskGeneDetail.vue'
 import TaskResultConfiguration from './TaskResultConfiguration.vue'
 
 const props = defineProps<{
@@ -24,22 +24,6 @@ function showGenes(status: ResultGeneStatus) {
   browser.showGenes(status)
   activeTab.value = 'results'
 }
-const guideTab = ref<'selected' | 'backup'>('selected')
-const guideSelectionTheme = {
-  buttonHeightSmall: '32px',
-  buttonBorderColor: 'transparent',
-  buttonBorderColorActive: 'transparent',
-  buttonColor: 'transparent',
-  buttonColorActive: 'var(--surface-raised)',
-  buttonTextColor: 'var(--text-muted)',
-  buttonTextColorActive: 'var(--accent)',
-  buttonTextColorHover: 'var(--accent)',
-  buttonBoxShadow: 'none',
-  buttonBoxShadowHover: 'none',
-  buttonBoxShadowFocus: 'inset 0 0 0 2px var(--accent)',
-  buttonBorderRadius: '999px',
-}
-watch(browser.activeGene, () => { guideTab.value = 'selected' })
 const statusOptions = computed(() => ['all', 'designed', 'partial', 'failed', 'skipped'].map(value => ({ value, label: t(`resultBrowser.statuses.${value}`) })))
 const exportOptions = computed(() => [
   { key: 'genes', label: t('resultBrowser.exportGenes') },
@@ -66,7 +50,8 @@ function reason(row: GeneResultRow) {
 }
 const columns = computed<DataTableColumns<GeneResultRow>>(() => [
   { key: 'gene', title: t('resultBrowser.gene'), width: 170, fixed: 'left', render: row => h('div', { class: 'result-gene' }, [
-    h(NButton, { text: true, type: 'primary', onClick: () => browser.openGene(row), 'aria-label': `${t('resultBrowser.detail')}: ${row.gene_symbol}` }, { default: () => row.gene_symbol }),
+    h(NButton, { text: true, type: 'primary', loading: browser.detailLoading.value && browser.activeGene.value?.gene_id === row.gene_id,
+      onClick: () => browser.openGene(row), 'aria-label': `${t('resultBrowser.detail')}: ${row.gene_symbol}` }, { default: () => row.gene_symbol }),
     h('code', row.gene_id),
   ]) },
   { key: 'status', title: t('resultBrowser.status'), width: 116, render: row => h(NTag, {
@@ -75,7 +60,7 @@ const columns = computed<DataTableColumns<GeneResultRow>>(() => [
   { key: 'selected_guide_count', title: t('resultBrowser.guideCount'), width: 110, render: row => h('span', { class: 'result-number' }, `${row.selected_guide_count} / ${props.result.guides_per_gene}`) },
   { key: 'spacer_20nt', title: t('resultBrowser.firstGuide'), width: 224, render: row => h('code', { class: 'result-sequence' }, row.spacer_20nt ?? '—') },
   { key: 'pam', title: 'PAM', width: 68, render: row => h('code', row.pam ?? '—') },
-  { key: 'cfd_specificity_score', title: t('resultBrowser.specificity'), width: 120, render: row => h('span', { class: 'result-number' }, row.cfd_specificity_score ?? '—') },
+  { key: 'cfd_specificity_score', title: t('resultBrowser.specificity'), width: 120, render: row => h('span', { class: 'result-number' }, row.cfd_specificity_score?.toFixed(2) ?? '—') },
   { key: 'source', title: t('resultBrowser.source'), width: 160, render: row => row.source ? h(EvidenceSourceTag, { source: row.source }) : '—' },
   { key: 'reason', title: t('resultBrowser.reason'), minWidth: 230,
     ellipsis: { tooltip: { contentStyle: { maxWidth: 'min(28rem, calc(100vw - 2rem))', whiteSpace: 'normal', overflowWrap: 'anywhere', textWrap: 'pretty' } } }, render: reason },
@@ -224,9 +209,27 @@ const columns = computed<DataTableColumns<GeneResultRow>>(() => [
         />
       </NTabPane>
     </NTabs>
+    <NModal
+      :show="!!browser.emptyGene.value"
+      preset="dialog"
+      type="warning"
+      :title="browser.emptyGene.value?.gene_symbol ?? ''"
+      :positive-text="t('common.close')"
+      :style="{ width: 'min(28rem, calc(100vw - 2rem))' }"
+      @positive-click="browser.closeDetail"
+      @update:show="show => { if (!show) browser.closeDetail() }"
+    >
+      <div
+        v-if="browser.emptyGene.value"
+        class="gene-empty-notice"
+      >
+        <code>{{ browser.emptyGene.value.gene_id }}</code>
+        <p>{{ browser.emptyGene.value.reason ? reason(browser.emptyGene.value) : t('resultBrowser.noCandidateDetails') }}</p>
+      </div>
+    </NModal>
     <NDrawer
-      :show="!!browser.activeGene.value"
-      :width="'min(1100px, 100vw)'"
+      :show="!!browser.activeGene.value && !browser.detailLoading.value"
+      :width="'min(1200px, 100vw)'"
       placement="right"
       @update:show="show => { if (!show) browser.closeDetail() }"
     >
@@ -253,24 +256,7 @@ const columns = computed<DataTableColumns<GeneResultRow>>(() => [
           class="gene-detail-body"
         >
           <NAlert
-            v-if="browser.activeGene.value.status === 'skipped'"
-            type="warning"
-            :title="reason(browser.activeGene.value)"
-            :bordered="false"
-          >
-            {{ t('resultBrowser.skippedHelp') }}
-          </NAlert>
-          <div
-            v-else-if="browser.detailLoading.value"
-            class="detail-skeleton"
-          >
-            <NSkeleton
-              text
-              :repeat="3"
-            /><NSkeleton :height="240" />
-          </div>
-          <NAlert
-            v-else-if="browser.detailError.value"
+            v-if="browser.detailError.value"
             type="error"
             :bordered="false"
           >
@@ -282,30 +268,10 @@ const columns = computed<DataTableColumns<GeneResultRow>>(() => [
             </div>
           </NAlert>
           <template v-else-if="browser.detail.value">
-            <TaskGuideResultsTable
+            <TaskGeneDetail
               :gene="browser.detail.value"
-              :decision="guideTab"
-            >
-              <template #toolbar>
-                <NRadioGroup
-                  v-model:value="guideTab"
-                  name="guide-selection"
-                  size="small"
-                  class="guide-selection"
-                  :theme-overrides="guideSelectionTheme"
-                  :aria-label="t('resultBrowser.sequenceGroup')"
-                >
-                  <NRadioButton value="selected">
-                    {{ t('resultBrowser.selectedTab') }}
-                    <span class="guide-selection-count">{{ browser.detail.value.guides.filter(g => g.decision === 'selected').length }}</span>
-                  </NRadioButton>
-                  <NRadioButton value="backup">
-                    {{ t('resultBrowser.backupTab') }}
-                    <span class="guide-selection-count">{{ browser.detail.value.guides.filter(g => g.decision === 'backup').length }}</span>
-                  </NRadioButton>
-                </NRadioGroup>
-              </template>
-            </TaskGuideResultsTable>
+              :quota="result.guides_per_gene"
+            />
           </template>
         </div>
       </NDrawerContent>
@@ -318,7 +284,7 @@ const columns = computed<DataTableColumns<GeneResultRow>>(() => [
 .export-error { margin-bottom: 1rem; }
 .result-tabs :deep(.n-tabs-nav) { min-height: 2.8rem; }
 .result-tabs :deep(.n-tabs-nav__suffix) { padding-left: 0.75rem; }
-.result-toolbar { display: flex; align-items: center; flex-wrap: wrap; gap: 0.75rem; padding-block: 0.6rem 1rem; }
+.result-toolbar { display: flex; align-items: center; flex-wrap: wrap; gap: var(--gap-controls); padding-block: 0.75rem 1rem; }
 .result-search { width: min(26rem, 100%); }
 .result-filter { width: 10rem; }
 .result-total { margin-inline-start: auto; color: var(--text-soft); font-size: 0.75rem; font-variant-numeric: tabular-nums; }
@@ -327,31 +293,24 @@ const columns = computed<DataTableColumns<GeneResultRow>>(() => [
 .gene-results-table { border: 1px solid var(--border-subtle); border-radius: var(--radius-card); overflow: hidden; }
 :deep(.result-gene) { display: grid; gap: 0.1rem; justify-items: start; }
 :deep(.result-gene .n-button) { font-size: 0.8rem; font-weight: 600; max-width: 100%; }
-:deep(.result-gene code) { font-size: 0.66rem; color: var(--text-soft); }
-:deep(.result-sequence) { font-size: 0.72rem; white-space: nowrap; }
+:deep(.result-gene code) { font-size: var(--font-size-caption); color: var(--text-muted); }
+:deep(.result-sequence) { font-size: var(--font-size-caption); white-space: nowrap; }
 :deep(.result-number) { font-variant-numeric: tabular-nums; }
-:deep(.n-data-table-th) { font-size: 0.73rem; }
-:deep(.n-data-table-td) { font-size: 0.76rem; }
+:deep(.n-data-table-th) { font-size: var(--font-size-caption); }
+:deep(.n-data-table-td) { font-size: var(--font-size-dense); }
 .result-empty { display: grid; gap: 0.65rem; justify-items: center; padding: 1.5rem; }
-.result-pagination { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 0.8rem; margin-top: 1rem; }
-.result-pagination > span { color: var(--text-soft); font-size: 0.7rem; max-width: 35rem; text-wrap: pretty; }
+.result-pagination { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: var(--gap-controls); margin-top: 1rem; }
+.result-pagination > span { color: var(--text-muted); font-size: var(--font-size-caption); max-width: 35rem; text-wrap: pretty; }
 .result-pagination :deep(.n-pagination) { flex-wrap: wrap; gap: 0.3rem; }
-.gene-detail-title { display: grid; gap: 0.2rem; }
+.gene-detail-title { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.25rem 1rem; padding-inline-end: 1.5rem; }
 .gene-detail-identifiers { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.25rem 1rem; }
 .gene-detail-title strong { font-size: 1rem; text-wrap: balance; }
 .gene-detail-title code, .gene-input { color: var(--text-muted); font-size: 0.74rem; overflow-wrap: anywhere; }
 .gene-detail-body { display: grid; gap: 1rem; min-width: 0; }
 .gene-input { margin: 0; }
-.guide-selection { display: inline-flex; gap: 0.15rem; padding: 0.2rem; max-width: 100%; flex-shrink: 0; border-radius: 999px; background: var(--surface-canvas); }
-.guide-selection.n-radio-group { height: auto; line-height: normal; }
-.guide-selection :deep(.n-radio-group__splitor) { display: none; }
-.guide-selection :deep(.n-radio-button:first-child), .guide-selection :deep(.n-radio-button:last-child), .guide-selection :deep(.n-radio-button__state-border) { border-radius: 999px; }
-.guide-selection :deep(.n-radio-button) { min-height: 32px; padding-inline: 0.7rem; text-align: center; }
-.guide-selection :deep(.n-radio__label) { display: flex; align-items: center; gap: 0.45rem; }
-.guide-selection-count { display: inline-flex; align-items: center; justify-content: center; min-width: 1.25rem; height: 1.25rem; padding-inline: 0.25rem; border-radius: 999px; background: color-mix(in srgb, var(--text-muted) 8%, transparent); font-variant-numeric: tabular-nums; font-size: 0.68rem; line-height: 1; }
-.guide-selection :deep(.n-radio-button--checked) { font-weight: 600; }
-.guide-selection :deep(.n-radio-button--checked) .guide-selection-count { background: var(--accent-soft); color: var(--accent); }
-.detail-skeleton { display: grid; gap: 0.75rem; }
+.gene-empty-notice { display: grid; gap: 0.65rem; }
+.gene-empty-notice code { color: var(--text-muted); font-size: 0.75rem; overflow-wrap: anywhere; }
+.gene-empty-notice p { margin: 0; line-height: 1.6; overflow-wrap: anywhere; text-wrap: pretty; }
 @media (max-width: 640px) {
   .results-panel { padding: 0.5rem 0.75rem 1rem; border-radius: var(--radius-card); }
   .result-tabs :deep(.n-tabs-nav) { flex-wrap: wrap; gap: 0.35rem; }

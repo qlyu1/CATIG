@@ -100,6 +100,7 @@ class OffTargetSiteResult(ResultModel):
     target_sequence: str
     mismatches: int = Field(ge=0)
     cfd_site_score: float = Field(ge=0)
+    mit_site_score: float | None = Field(default=None, ge=0, le=100)
 
 
 class GuideSpecificityResult(ResultModel):
@@ -108,7 +109,10 @@ class GuideSpecificityResult(ResultModel):
     exact_additional_loci: int = Field(ge=0)
     mismatch_site_counts: tuple[int, ...]
     cfd_risk_sum: float = Field(ge=0)
-    cfd_specificity_score: int = Field(ge=0, le=100)
+    cfd_specificity_score: float = Field(ge=0, le=100)
+    mit_specificity_score: float | None = Field(default=None, ge=0, le=100)
+    mit_risk_sum: float | None = Field(default=None, ge=0)
+    maximum_off_target_mit: float | None = Field(default=None, ge=0, le=100)
     maximum_off_target_cfd: float = Field(ge=0)
     top_off_targets: tuple[OffTargetSiteResult, ...]
     passed: bool
@@ -155,6 +159,31 @@ class GuideResult(ResultModel):
     backup_rank: int | None = Field(default=None, ge=1)
     reason_codes: tuple[str, ...]
     regulatory_context: RegulatoryContextResult | None = None
+    position_bin_id: str | None = None
+    position_bin_start_bp: int | None = None
+    position_bin_end_bp: int | None = None
+    position_bin_rank: int | None = None
+    position_selection_round: int | None = None
+    pool_exclusion_reason: str | None = None
+    qc_passed: bool | None = None
+    stage_b_bin_id: str | None = None
+    final_selection_phase: Literal["DIVERSE_BIN", "BIN_BACKFILL", "CDS_STANDARD"] | None = None
+
+
+class SelectionAuditResult(ResultModel):
+    selection_strategy: str
+    candidate_pool_count: int = Field(ge=0)
+    qc_passing_candidate_count: int = Field(ge=0)
+    qc_passing_bin_count: int = Field(ge=0)
+    selected_unique_bin_count: int = Field(ge=0)
+    selected_bin_ids: tuple[str, ...]
+    bin_coverage_fraction: float | None = Field(ge=0, le=1)
+    bin_rank_2_used_count: int = Field(ge=0)
+    diverse_bin_count: int = Field(ge=0)
+    bin_backfill_count: int = Field(ge=0)
+    cds_selected_count: int = Field(ge=0)
+    unfilled_quota: int = Field(ge=0)
+    exclusion_counts: tuple[tuple[str, int], ...]
 
 
 class GeneDesignResult(ResultModel):
@@ -168,6 +197,8 @@ class GeneDesignResult(ResultModel):
     selected_guide_count: int = Field(ge=0)
     target_evidence: TargetEvidenceResult
     guides: tuple[GuideResult, ...]
+    selection_audit: SelectionAuditResult | None = None
+    position_windows: dict[str, tuple[int, int]] = Field(default_factory=dict)
 
 
 class DesignResultSummary(ResultModel):
@@ -186,7 +217,7 @@ class OffTargetRunResult(ResultModel):
     status: Literal["completed", "not_run"]
     engine: Literal["CRISPRitz"] = "CRISPRitz"
     engine_version: Literal["2.6.6"] = "2.6.6"
-    score_model: Literal["CFD"] = "CFD"
+    score_model: Literal["CFD", "CFD + MIT"] = "CFD"
     maximum_mismatches: int = Field(ge=0)
     searched_guide_count: int = Field(ge=0)
     bulges_included: Literal[False] = False
@@ -194,7 +225,7 @@ class OffTargetRunResult(ResultModel):
 
 
 class DesignResultDocument(ResultModel):
-    schema_version: Literal["1.3"] = "1.3"
+    schema_version: Literal["1.3", "1.4"] = "1.4"
     task_id: str
     scientific_status: Literal["complete", "partial", "failed"]
     algorithm_profile_id: str
@@ -203,6 +234,7 @@ class DesignResultDocument(ResultModel):
     # Resolved component identifiers make the selected mode auditable without
     # exposing implementation imports or requiring a second profile lookup.
     components: dict[str, str] = Field(default_factory=dict)
+    selection_rules: dict[str, int | float | str] = Field(default_factory=dict)
     reference_release_id: str
     summary: DesignResultSummary
     off_target: OffTargetRunResult
@@ -241,7 +273,8 @@ class GeneResultRow(ResultModel):
     guide_id: str | None = None
     spacer_20nt: str | None = None
     pam: str | None = None
-    cfd_specificity_score: int | None = None
+    cfd_specificity_score: float | None = None
+    mit_specificity_score: float | None = None
     source: str | None = None
     reason: str | None = None
     fallback_reason: str | None = None

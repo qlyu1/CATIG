@@ -1,48 +1,74 @@
-# Vivo-sgRNA 结果说明 / Results guide
+# ContextTSS-CRISPR 结果说明 / Results guide
 
 任务 ID / Task ID: `{{TASK_ID}}`
 
-## 1. 从哪里开始 / Start here
+## 1. 使用建议 / Quick start
 
-1. `gene_summary.csv`：检查每个基因的状态、入选数量和首选序列。
-   Review each gene's status, selected count and top guide.
-2. `guide_details.csv`：获取全部入选序列的详细信息，用于下游分析。
-   Use the detailed selected-guide table for downstream analysis.
-3. `qc_report.json`：核对质量检查与方法限制；配额不足或回退的基因需结合证据判断。
-   Review quality checks and limitations, especially for below-quota genes or fallback evidence.
-4. 需要追溯时再查看候选审计表、结构化结果和运行清单。
-   Use candidate audit files, structured results and the run manifest for deeper review.
+1. **核对基因**：查看 `gene_summary.csv`，确认状态和入选数量。
+2. **获取序列**：使用 `guide_details.csv`，每条入选 Guide 一行。
+3. **复核质量**：查看 `qc_report.json`，重点检查配额不足和证据回退项。
 
-以下清单按本次下载实际包含的产物生成。整个压缩包对应一个提交任务，而非一个基因；导出不受网页筛选或分页影响。
-The inventory below lists the actual packaged artifacts. One archive covers one submitted task, not one gene;
-page filters and pagination do not restrict the export.
+Review gene coverage in the summary, use guide details for selected sequences, then check QC for quota shortfalls and fallback evidence.
+
+> **导出范围**：一个压缩包对应一个任务，覆盖该任务的全部基因。网页筛选和分页不改变下载范围。
+>
+> **Export scope**: one archive per task, covering all its genes. Page filters and pagination do not restrict the export.
+
+Profile 0.8.0 起仅支持核基因组靶点。线粒体基因组基因在候选生成前跳过，仍保留在基因汇总及 `skipped_targets` 中；核编码的线粒体功能相关基因仍可参与设计。
+
+From profile 0.8.0, mitochondrial genome genes are skipped before candidate generation and retained in the gene summary and `skipped_targets`. Nuclear-encoded genes with mitochondrial functions remain eligible.
 
 ## 2. 本包文件 / File inventory
 
-- `README.md` — 本说明，在下载时生成。 / This guide, generated at download time.
+以下按用途列出本包实际包含的产物。`README.md` 为下载时生成的使用说明。
+
+The inventory lists only packaged artifacts, grouped by purpose. This `README.md` is generated at download time.
+
 {{FILE_LIST}}
 
 ## 3. 表格范围与状态 / Table scope and statuses
 
-`gene_summary.csv` 每个基因仅一行，`spacer_20nt`、`pam` 和评分对应排名第一的入选 Guide，不能当作完整文库。
-`guide_details.csv` 和 `selected_library.csv` 都只包含入选 Guide，但不是可互换的列格式。
-备用 Guide 可在 `all_candidates.csv` 中按 `decision=backup` 筛选，也可通过网页的“入选及备用序列”导出获得明细。
-失败或跳过基因可能没有候选行，应以基因汇总而非 Guide 行数核对输入覆盖。
+### 表格范围 / Table scope
 
-The gene summary is not the full library: its sequence and score belong only to the top selected guide per gene.
-The packaged guide details and selected-library audit both contain selected guides, but have different schemas.
-For backups, filter the candidate audit by `decision=backup`, or use the web export that includes selected and backup guides.
-Failed/skipped genes may have no candidate rows; use the gene summary to check gene coverage.
+- **基因汇总**：`spacer_20nt`、`pam` 和评分仅对应排名第一的入选 Guide。完整入选集合见 Guide 明细。
+- **入选明细与审计**：`guide_details.csv` 和 `selected_library.csv` 覆盖相同的入选集合，列格式各有用途。
+- **备用序列**：在 `all_candidates.csv` 中筛选 `decision=backup`，或使用网页“入选及备用序列”导出。
+- **输入覆盖**：以基因汇总核对失败和跳过项；这些基因可能没有候选行。
 
-- 基因状态 / Gene `status` or `gene_status`: `designed` 配额满足 / quota met;
-  `partial` 入选不足 / below quota; `failed` 无可用 Guide / no usable guide; `skipped` 检查阶段跳过 / skipped before calculation.
-- 候选 `decision`: `selected` 入选 / selected; `backup` 备用 / backup;
-  `eligible` 满足筛选但未入选 / eligible, not selected; `rejected` 被过滤 / rejected;
-  `not_assessed` 未完成脱靶评估 / not assessed for off-targets.
+The summary shows only each gene's top selected guide. Guide details and the selected-library audit cover the same selected set with different schemas.
+For backups, filter the candidate audit by `decision=backup` or use the web export including backups.
+Check gene coverage in the summary, including failed/skipped genes that have no candidate rows.
+
+### 基因状态 / Gene status
+
+`status`、`gene_status`：
+
+- `designed` — 配额满足 / Quota met
+- `partial` — 入选数量不足 / Below quota
+- `failed` — 无可用 Guide / No usable guide
+- `skipped` — 检查阶段跳过 / Skipped before calculation
+
+### 候选决策 / Candidate decision
+
+`decision`：
+
+- `selected` — 入选 / Selected
+- `backup` — 备用 / Backup
+- `eligible` — 满足筛选但未入选 / Eligible, not selected
+- `rejected` — 被过滤 / Rejected
+- `not_assessed` — 未完成脱靶评估 / Not assessed for off-targets
+
+### 排名与原因 / Ranks and reasons
+
 - `selection_rank`、`backup_rank` 为基因内排名，从 1 开始；不是整个任务的全局排名。
+
   Ranks are 1-based within each gene, not global across the task.
-- `reason`、`reason_codes`、`fallback_reason`、`tss_fallback_reason` 保留机器可读类型 key。
+- `reason`、`reason_codes`、`fallback_reason`、`tss_fallback_reason` 为机器可读原因代码；多个 `reason_codes` 以分号分隔。
+
   These columns retain machine-readable reason codes; multiple `reason_codes` are separated by semicolons.
+- 基因汇总的 `reason_description` 为可选的可读原因补充；`MITOCHONDRIAL_TARGET_UNSUPPORTED` 对应“线粒体基因组靶点不在当前系统支持范围内”。其他原因未提供描述时留空，原始代码仍保留。
+
+  `reason_description` optionally supplements the summary's reason code. `MITOCHONDRIAL_TARGET_UNSUPPORTED` means mitochondrial genome targets are outside the supported scope; its description is provided in Chinese. Other reasons without a description remain blank.
 
 ## 4. 主要字段 / Field guide
 
@@ -64,6 +90,10 @@ Failed/skipped genes may have no candidate rows; use the gene summary to check g
 
 ### 评分与脱靶 / Scores and off-targets
 
+**特异性越高越好，位点风险越低越好。空值表示缺失、未计算或不适用，不代表 0。**
+
+Higher specificity and lower per-site risk are preferable. Missing scores are not zero.
+
 - `sequence_activity_score`、`local_rank_score`、`final_rank_score` 分别是序列活性模型分数、局部排序分数和最终排序分数。
   Sequence-activity model, local-ranking and final-ranking scores; not experimentally measured editing efficiencies.
 - `specificity_status`: `passed`、`review`、`not_assessed` 分别表示通过、需复核、未评估。
@@ -76,9 +106,45 @@ Failed/skipped genes may have no candidate rows; use the gene summary to check g
   Exact matches in the search versus additional exact loci after excluding the intended target.
 - `mismatch_site_counts` 采用 `错配数:位点数`，以分号分隔；`maximum_mismatches` 为本次搜索上限。
   Semicolon-separated `mismatch-count:site-count` pairs and the search mismatch limit.
-- MIT 分数当前未计算；空值不代表 0。 / MIT scores are not currently calculated; a missing score is not zero.
+- `mit_specificity_score` 为 0–100 的聚合 MIT 特异性，越高越好；`mit_risk_sum` 为归一化风险之和。
+  Aggregated MIT specificity (higher is better), with summed normalized risk.
+- `maximum_off_target_mit` 与 `mit_site_score` 是 0–100 的位点风险，越低越好；CFD 位点风险为 0–1。
+  MIT per-site risk ranges from 0 to 100; CFD per-site risk ranges from 0 to 1. Lower is better.
+> **Profile 0.7.0 入选条件**：CFD ≥50、MIT ≥50、恰好一个完全匹配位点、同基因切点间距 ≥20 bp、全库 spacer 唯一。
+>
+> **Profile 0.7.0 selection requirements**: both specificity scores ≥50, exactly one exact match,
+> within-gene cut spacing ≥20 bp, and library-wide spacer uniqueness. Earlier results may lack MIT scores.
+
+### 候选池与选择审计 / Pool and selection audit
+
+#### Stage A · 候选准入 / Pool admission
+
+- `shortlist_rank`（CSV 中为 `candidate_pool_rank`）为候选池内排名；`pool_exclusion_reason` 为未进入候选池的原因。CRISPRi/a 每个基因最多保留 40 条候选。
+  Stage A pool rank and reason for exclusion from that pool. Regulatory pools contain at most 40 candidates per gene.
+- `position_bin_id`、`position_bin_start_bp`、`position_bin_end_bp` 记录所属 TSS 和 20 bp 相对位置分箱（两端包含）。
+  TSS-specific position-bin identity and inclusive relative boundaries; KO has no TSS bins.
+- `position_bin_rank`、`position_selection_round` 为 bin 内排名与准入轮次；每个 bin 在常规及 rescue 窗口中合计最多保留 2 条。
+  Within-bin rank and Stage A admission round; each bin admits at most two guides across regular/rescue tiers.
+
+#### Stage B · 最终选择 / Final selection
+
+- `qc_passed` 记录脱靶硬条件检查；通过检查不代表最终入选。
+  Passing off-target QC does not imply final library selection.
+- `stage_b_bin_id` 为最终选择使用的 bin；`final_selection_phase` 记录选择阶段：
+
+  - `DIVERSE_BIN` — 优先覆盖不同 bin / Distinct-bin coverage
+  - `BIN_BACKFILL` — 从已覆盖 bin 补足配额 / Backfill from covered bins
+  - `CDS_STANDARD` — KO 的 CDS 选择 / KO/CDS selection
+- `selection_audit` 在结构化结果中记录候选数、QC 数、bin 覆盖、各阶段入选数和未满足的配额。
+  Structured per-gene audit records pool/QC counts, bin coverage, phase counts and unfilled quota.
+- 备用仅作为替换候选；替换后需重新核对间距和全库唯一性。
+  Backups are replacement candidates, not additions; recheck spacing and library uniqueness after substitution.
 
 ### TSS/CDS 与邻近基因证据 / Target and neighboring-gene evidence
+
+Profile 0.9.0 起，通用 TSS 仅在开启回退且该基因缺少 FANTOM 注释时使用，`fallback_reason` 为 `FANTOM_ANNOTATION_MISSING`。活性/检出比例不足、关联歧义、坐标不可用及候选不足均不触发此回退；跳过的基因保留具体原因。
+
+From profile 0.9.0, generic TSS fallback requires missing FANTOM annotation and an enabled fallback option. Low activity/detection, ambiguous associations, unavailable coordinates and guide shortfalls do not trigger fallback. Skipped genes retain their specific reason codes.
 
 - `target_kind` 区分 `tss` 和 `cds`；`evidence_source` 为基因汇总中的证据来源。
   Target kind and the evidence source shown in the gene summary.
@@ -101,7 +167,7 @@ Failed/skipped genes may have no candidate rows; use the gene summary to check g
 - `mode`、`algorithm_profile_id`、`algorithm_profile_version`、`reference_release_id` 记录设计模式与版本来源。
   Design mode, algorithm profile and reference release provenance.
 
-## 5. 读取与解释 / Reading notes
+## 5. 文件读取 / Reading files
 
 - 文件采用 UTF-8；面向用户的汇总/明细 CSV 带 BOM，审计 CSV 使用普通 UTF-8。
   Files use UTF-8; user-facing summary/detail CSVs include a BOM, while audit CSVs use plain UTF-8.
@@ -113,10 +179,6 @@ Failed/skipped genes may have no candidate rows; use the gene summary to check g
   Summary/detail exports prefix formula-like text with an apostrophe; structured JSON preserves original values.
 - 空单元格和 JSON `null` 表示缺失、未计算或不适用；真实数值 `0` 保留为 0。
   Empty cells and JSON null mean missing, uncomputed or not applicable; genuine zero remains zero.
-- 通用 TSS 回退不代表所选组织/细胞中具有活性，也不消除共享启动子和邻近基因风险。
-  Generic TSS fallback does not establish context-specific activity or eliminate shared-promoter/neighboring-gene risk.
-- 脱靶结果受参考组装、PAM 和错配上限约束；请结合 QC 和实验验证使用。
-  Off-target findings are bounded by the assembly, PAM and mismatch scope; interpret with QC and experimental validation.
 
 ## 6. 包范围与可追溯性 / Archive scope and provenance
 
@@ -130,8 +192,17 @@ the archive does not guarantee all raw hits from every search round. Read large 
 
 文件保留原始产物名称及内容，可与 `run_manifest.json` 中记录的大小和 SHA-256 对照。
 `README.md` 在下载时附加，不属于计算时的产物清单，也不改变原清单中的校验值。
-参考数据版本对应运行时使用的固定发布版本；该说明不替代运行版本和参数记录。
+解释结果时，以本任务记录的算法版本、参数和参考资源为准。更新说明文档不会重新计算旧任务。
 
 Original artifact names and bytes are preserved for comparison with the run manifest's sizes and SHA-256 values.
 This README is added at download time, is not a scientific artifact listed in that manifest, and changes none of its checksums.
 Consult the recorded settings and versions for the exact scientific run.
+Updating this guide does not recalculate earlier results.
+
+### 方法限制 / Methodological limits
+
+- 通用 TSS 提供回退定位依据，不代表所选组织/细胞中具有活性；共享启动子及邻近基因风险仍需复核。
+- 脱靶结果受参考组装、PAM 和错配上限约束，应结合 QC 与实验验证解释。
+
+Generic TSS fallback does not establish context-specific activity or eliminate shared-promoter/neighboring-gene risk.
+Off-target findings are bounded by the assembly, PAM and mismatch scope; interpret with QC and experimental validation.

@@ -41,12 +41,18 @@ class ProgressDetails(BaseModel):
     round_number: int = Field(default=0, ge=0)
     round_sequences: int = Field(default=0, ge=0)
     assessed_sequences: int = Field(default=0, ge=0)
+    total_sequences: int | None = Field(default=None, ge=0)
+    total_rounds: int | None = Field(default=None, ge=0)
     selected_guides: int = Field(default=0, ge=0)
     search_reference: str | None = Field(default=None, max_length=128)
     search_started_at_ms: int | None = Field(default=None, ge=0)
 
     @model_validator(mode="after")
     def validate_counts(self) -> ProgressDetails:
+        if self.total_sequences is not None and self.assessed_sequences > self.total_sequences:
+            raise ValueError("assessed sequences exceed the frozen pool total")
+        if self.total_rounds is not None and self.round_number > self.total_rounds:
+            raise ValueError("assessment round exceeds total rounds")
         if self.genes_processed > self.genes_total:
             raise ValueError("processed genes exceed the current stage total")
         for count in (

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { NAlert, NButton, NInputNumber, NTag } from 'naive-ui'
+import { NAlert, NButton, NInputNumber, NTag, NTimePicker } from 'naive-ui'
 import { computed, reactive, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
@@ -40,6 +40,17 @@ const hasChanges = computed(() => Object.keys(changes.value).length > 0)
 function reset(): void {
   for (const item of props.items) draft[item.key] = item.configured
 }
+
+function displayValue(item: RuntimeSetting, value: number): string {
+  if (item.key !== 'task_cleanup_minute_of_day') return String(value)
+  return `${String(Math.floor(value / 60)).padStart(2, '0')}:${String(value % 60).padStart(2, '0')}`
+}
+
+function updateCleanupTime(value: string | null): void {
+  if (!value) return
+  const [hour, minute] = value.split(':').map(Number)
+  if (hour !== undefined && minute !== undefined) draft.task_cleanup_minute_of_day = hour * 60 + minute
+}
 </script>
 
 <template>
@@ -71,7 +82,22 @@ function reset(): void {
           </div>
           <p>{{ t(`admin.settings.items.${item.key}.description`) }}</p>
         </div>
+        <label
+          v-if="item.key === 'task_cleanup_minute_of_day'"
+          class="cleanup-time"
+        >
+          <span class="input-label">{{ t(`admin.settings.items.${item.key}.title`) }}</span>
+          <NTimePicker
+            :formatted-value="displayValue(item, draft[item.key] ?? item.configured)"
+            format="HH:mm"
+            value-format="HH:mm"
+            :clearable="false"
+            :disabled="saving"
+            @update:formatted-value="updateCleanupTime"
+          />
+        </label>
         <NInputNumber
+          v-else
           :value="draft[item.key] ?? null"
           :min="item.minimum"
           :max="item.safe_limit"
@@ -80,9 +106,9 @@ function reset(): void {
           @update:value="draft[item.key] = $event"
         />
         <dl>
-          <div><dt>{{ t('admin.settings.configured') }}</dt><dd>{{ item.configured }}</dd></div>
-          <div><dt>{{ t('admin.settings.effective') }}</dt><dd>{{ item.effective }}</dd></div>
-          <div><dt>{{ t('admin.settings.allowedRange') }}</dt><dd>{{ item.minimum }}–{{ item.safe_limit }}</dd></div>
+          <div><dt>{{ t('admin.settings.configured') }}</dt><dd>{{ displayValue(item, item.configured) }}</dd></div>
+          <div><dt>{{ t('admin.settings.effective') }}</dt><dd>{{ displayValue(item, item.effective) }}</dd></div>
+          <div><dt>{{ t('admin.settings.allowedRange') }}</dt><dd>{{ displayValue(item, item.minimum) }}–{{ displayValue(item, item.safe_limit) }}</dd></div>
         </dl>
       </article>
     </div>
@@ -111,6 +137,8 @@ function reset(): void {
 
 <style scoped>
 .settings-form { display: grid; gap: 0.8rem; }
+.cleanup-time { min-width: 0; }
+.input-label { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
 .settings-list { overflow: hidden; border: 1px solid var(--border-subtle); border-radius: var(--radius-card); background: var(--surface-raised); }
 .settings-list article { display: grid; grid-template-columns: minmax(15rem, 1fr) 10rem minmax(15rem, 0.9fr); align-items: center; gap: 1.25rem; padding: 1rem 1.15rem; border-bottom: 1px solid var(--border-subtle); }
 .settings-list article:last-child { border-bottom: 0; }
@@ -138,7 +166,7 @@ function reset(): void {
 }
 
 @media (min-width: 1680px) {
-  .settings-list { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem; overflow: visible; border: 0; background: transparent; }
+  .settings-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; overflow: visible; border: 0; background: transparent; }
   .settings-list article { grid-template-columns: 1fr; align-content: start; gap: 1rem; min-height: 15.5rem; padding: 1.15rem; border: 1px solid var(--border-subtle); border-radius: var(--radius-card); background: var(--surface-raised); }
   .settings-list article:last-child { border-bottom: 1px solid var(--border-subtle); }
   .settings-list :deep(.n-input-number) { width: 100%; }

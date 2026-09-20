@@ -57,6 +57,7 @@ export function useTaskProgress(task: () => DesignTaskSnapshot) {
   const skippedGenes = computed(() => task().skipped_target_count ?? details.value?.skipped_genes ?? 0)
   const scope = computed(() => {
     if (currentGene.value || lastGene.value) return 'gene'
+    if (details.value?.phase === 'selecting' && details.value.total_rounds != null) return 'work'
     if (details.value && ['searching', 'scoring', 'selecting'].includes(details.value.phase)) return 'batch'
     return 'work'
   })
@@ -74,7 +75,7 @@ export function useTaskProgress(task: () => DesignTaskSnapshot) {
       keys = current.phase === 'candidates' ? ['evidence', 'candidates'] : ['finalizing']
       active = current.gene_step === 'complete' ? keys.length : keys.indexOf(current.gene_step)
     } else if (scope.value === 'batch' && current.round_number > 0) {
-      keys = ['searching', 'scoring', 'selecting']
+      keys = current.total_rounds == null ? ['searching', 'scoring', 'selecting'] : ['searching', 'scoring']
       active = keys.indexOf(current.phase)
     } else if (['writing', 'indexing', 'publishing'].includes(current.phase)) {
       keys = ['writing', 'indexing', 'publishing']

@@ -29,10 +29,12 @@ from urllib.parse import unquote
 import numpy as np
 
 if __package__:
+    from .reference_identifiers import build_identifiers
     from .reference_gene_identity import build_fantom_identity
     from .reference_tss import build_catalog, load_sources
     from .verify_reference_data import verify_manifest
 else:
+    from reference_identifiers import build_identifiers
     from reference_gene_identity import build_fantom_identity
     from reference_tss import build_catalog, load_sources
     from verify_reference_data import verify_manifest
@@ -1476,6 +1478,10 @@ def update_tss(args: argparse.Namespace) -> Path:
         for name, role in (("gene-models.sqlite3", "query_database"), ("sources", "tss_sources"), ("import-report.json", "tss_import_report")):
             annotation["files"].append(resource_entry(root, (destination / name).relative_to(root).as_posix(), role))
         manifest["release_id"] = release
+        # An identifier index is tied to the annotation bytes. Keep its file,
+        # but withdraw the stale manifest entry until the explicit rebuild.
+        had_identifiers = any(item['id'] == 'annotation.identifiers' for item in manifest['resources'])
+        manifest['resources'] = [item for item in manifest['resources'] if item['id'] != 'annotation.identifiers']
         validation = verify_manifest(manifest, root, require_complete=True)
         if not validation["valid"]:
             raise ValueError(f"TSS reference validation failed: {validation['issues']}")
@@ -1485,6 +1491,8 @@ def update_tss(args: argparse.Namespace) -> Path:
         pending_manifest.replace(manifest_path)
         print(json.dumps(report, indent=2))
         print(f"TSS annotation release published: {release}")
+        if had_identifiers:
+            print('Rebuild gene identification with --identifiers-only before restarting the API.')
         return root
     finally:
         if staging.exists():
@@ -1492,7 +1500,44 @@ def update_tss(args: argparse.Namespace) -> Path:
         pending_manifest.unlink(missing_ok=True)
 
 
+def update_identifiers(args: argparse.Namespace) -> Path:
+    if args.raw_dir is None:
+        raise ValueError('Identifier preparation requires --raw-dir')
+    root = args.output_dir.resolve()
+    manifest_path = root / 'manifests/resources.json'
+    original = manifest_path.read_bytes()
+    manifest = json.loads(original)
+    annotation = next(entry for resource in manifest['resources'] if resource['id'] == 'annotation.gencode'
+                      for entry in resource['files'] if entry['role'] == 'query_database')
+    database = root / annotation['path']
+    if sha256_file(database) != annotation['sha256']:
+        raise ValueError('Annotation checksum differs from its manifest')
+    destination = root / 'identifiers/identifiers.sqlite3'
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix='.identifiers-', dir=destination.parent) as folder:
+        staged = Path(folder) / 'identifiers.sqlite3'
+        stats = build_identifiers(args.raw_dir.resolve() / 'identifiers', database, staged, version=args.release_id)
+        if manifest_path.read_bytes() != original:
+            raise ValueError('Reference manifest changed during preparation')
+        entry = {'path': 'identifiers/identifiers.sqlite3', 'entry_type': 'file', 'role': 'query_database',
+                 'size': staged.stat().st_size, 'checksum_status': 'verified', 'sha256': sha256_file(staged)}
+        manifest['resources'] = [resource for resource in manifest['resources'] if resource['id'] != 'annotation.identifiers']
+        manifest['resources'].append({'id': 'annotation.identifiers', 'kind': 'gene_identifiers',
+            'version': args.release_id, 'species': ['human', 'mouse'], 'assemblies': ['hg38', 'mm10'], 'files': [entry]})
+        next_manifest = Path(folder) / 'resources.json'
+        next_manifest.write_text(json.dumps(manifest, indent=2) + '\n', encoding='utf-8')
+        staged.replace(destination)
+        next_manifest.replace(manifest_path)
+    print(f'Identifier index updated: {destination}')
+    print(json.dumps(stats, ensure_ascii=False))
+    return root
+
+
 def build(args: argparse.Namespace) -> Path:
+    if getattr(args, 'identifiers_only', False):
+        if args.tss_only:
+            raise ValueError('Choose either --identifiers-only or --tss-only')
+        return update_identifiers(args)
     if args.tss_only:
         return update_tss(args)
     if args.raw_dir is None:
@@ -1510,7 +1555,7 @@ def build(args: argparse.Namespace) -> Path:
         raise FileExistsError(
             f"output directory already exists; pass --replace to rebuild it: {output}"
         )
-    release_id = args.release_id or "vivo-sgrna-reference-local"
+    release_id = args.release_id or "contexttss-crispr-reference-local"
     if not RELEASE_PATTERN.fullmatch(release_id):
         raise ValueError(f"invalid release id: {release_id}")
 
@@ -1639,6 +1684,9 @@ def build(args: argparse.Namespace) -> Path:
             crispritz_paths,
         )
 
+        if (raw_dir / 'identifiers').is_dir():
+            update_identifiers(argparse.Namespace(raw_dir=raw_dir, output_dir=temporary, release_id=release_id))
+
         install_output(temporary, output, replace=args.replace)
         print(f"reference-data written: {output}")
         return output
@@ -1655,13 +1703,14 @@ def build_parser() -> argparse.ArgumentParser:
         help="Offline source root; no files are downloaded",
     )
     parser.add_argument("--output-dir", type=Path, default=DEFAULT_OUTPUT)
-    parser.add_argument("--release-id", default="vivo-sgrna-reference-local")
+    parser.add_argument("--release-id", default="contexttss-crispr-reference-local")
     parser.add_argument("--schema", type=Path, default=DEFAULT_SCHEMA)
     parser.add_argument("--human-fantom-dir", type=Path)
     parser.add_argument("--mouse-fantom-dir", type=Path)
     parser.add_argument("--crispritz-dir", type=Path)
     parser.add_argument("--tss-sources", type=Path, help="Validated raw TSS source inventory (sources.json)")
     parser.add_argument("--tss-only", action="store_true", help="Publish only an annotation update in an existing reference tree")
+    parser.add_argument("--identifiers-only", action="store_true", help="Update the local HGNC/MGI identifier index only")
     parser.add_argument(
         "--replace", action="store_true", help="Replace an existing output directory"
     )

@@ -1,4 +1,4 @@
-# Vivo-sgRNA v2 总体架构
+# ContextTSS-CRISPR v2 总体架构
 
 > 状态：Maintained（R1 方案）  
 > 架构版本：1.0  
@@ -26,7 +26,7 @@
 
 1. 前端、后端、算法、任务和管理能力全部在 `sgRNA-v2/` 内实现。
 2. 运行时依赖范围限定为 `sgRNA-v2/` 内的应用代码、配置和受控资源。
-3. 科学规则统一进入版本化 `vivo-sgrna-v2` Profile。
+3. 科学规则统一进入版本化 `contexttss-crispr-v2` Profile。
 4. 参考资源放在 `sgRNA-v2/reference-data/`，通过 manifest 和 checksum 管理。
 5. Git 跟踪资源 manifest、schema 和小型 fixture；大型资源由部署系统以只读方式挂载到项目目录。
 
@@ -252,7 +252,7 @@ DesignMode
 
 | Profile | 用途 |
 | --- | --- |
-| `vivo-sgrna-v2` | 经脱靶和风险汇总后执行最终选择 |
+| `contexttss-crispr-v2` | 经脱靶和风险汇总后执行最终选择 |
 
 核心不变量：
 

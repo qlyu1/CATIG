@@ -29,6 +29,9 @@ const selectedOrganism = computed(() =>
 const modeOptions = computed(() =>
   (selectedOrganism.value?.modes ?? []).map((mode) => ({ label: mode, value: mode })),
 )
+const defaultProfile = computed(() =>
+  props.capabilities?.algorithm_profiles.find(profile => profile.is_default),
+)
 </script>
 
 <template>
@@ -102,7 +105,7 @@ const modeOptions = computed(() =>
           </NFormItem>
           <div class="profile-readout">
             <span>{{ $t('design.experiment.algorithmProfile') }}</span>
-            <code>vivo-sgrna-v2 · {{ props.capabilities?.algorithm_profiles[0]?.version ?? '—' }}</code>
+            <code>{{ defaultProfile?.id ?? '—' }} · {{ defaultProfile?.version ?? '—' }}</code>
           </div>
         </div>
       </NCollapseItem>

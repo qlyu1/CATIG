@@ -6,6 +6,8 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import sqlite3
+from contextlib import closing
 from pathlib import Path
 from typing import Any, Iterable
 
@@ -157,6 +159,23 @@ def verify_manifest(
             if actual != checksum:
                 issues.append({"path": str(relative_value), "code": "RESOURCE_CHECKSUM_MISMATCH"})
 
+    identifier_resource = next((item for item in resources if isinstance(item, dict)
+                                and item.get('id') == 'annotation.identifiers'), None)
+    if identifier_resource:
+        try:
+            index = next(item for item in identifier_resource['files'] if item['role'] == 'query_database')
+            annotation = next(entry for resource in resources if resource['id'] == 'annotation.gencode'
+                              for entry in resource['files'] if entry['role'] == 'query_database')
+            path = safe_resource_path(reference_root, index['path'])
+            with closing(sqlite3.connect(path.as_uri() + '?mode=ro', uri=True)) as connection:
+                metadata = {key: json.loads(value) for key, value in connection.execute('SELECT key,value FROM metadata')}
+                if metadata.get('schema_version') != 1 or metadata.get('annotation_sha256') != annotation['sha256']:
+                    issues.append({'path': index['path'], 'code': 'IDENTIFIER_ANNOTATION_MISMATCH'})
+                if deep and connection.execute('PRAGMA integrity_check').fetchone()[0] != 'ok':
+                    issues.append({'path': index['path'], 'code': 'IDENTIFIER_DATABASE_INVALID'})
+        except (OSError, sqlite3.Error, ValueError, KeyError, StopIteration):
+            issues.append({'path': 'annotation.identifiers', 'code': 'IDENTIFIER_DATABASE_INVALID'})
+
     return {
         "valid": not issues,
         "release_id": manifest.get("release_id"),
@@ -194,4 +213,3 @@ def main(argv: Iterable[str] | None = None) -> int:
 
 if __name__ == "__main__":
     raise SystemExit(main())
-

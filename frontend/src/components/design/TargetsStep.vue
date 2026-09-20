@@ -51,7 +51,7 @@ const resolvedCount = computed(
   () => props.resolution?.results.filter((item) => item.status === 'resolved').length ?? 0,
 )
 const total = computed(() => Math.max(props.inputCount, props.resolution?.results.length ?? 0))
-const issuesCount = computed(() => props.resolution?.results.filter(row => !['resolved', 'pending', 'protein'].includes(row.status)).length ?? 0)
+const issuesCount = computed(() => props.resolution?.results.filter(row => !['resolved', 'pending'].includes(row.status)).length ?? 0)
 const selection = computed(() => geneSelectionSummary(props.resolution?.results ?? []))
 
 </script>
@@ -107,6 +107,9 @@ const selection = computed(() => geneSelectionSummary(props.resolution?.results 
             </NButton>
           </div>
         </div>
+        <p class="target-scope-hint">
+          {{ $t('design.targets.scopeHint') }}
+        </p>
       </div>
       <div class="target-entry-upload">
         <div class="target-input-heading">

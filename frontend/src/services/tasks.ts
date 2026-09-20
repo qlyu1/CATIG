@@ -1,5 +1,5 @@
 import type { components } from '@/api/generated/contract'
-import { apiFetch, apiFetchBlob } from '@/api/http'
+import { apiFetch, apiFetchBlob, apiFetchEmpty } from '@/api/http'
 
 export type DesignSpecification = components['schemas']['DesignSpecification']
 export type DesignTaskAccepted = components['schemas']['DesignTaskAcceptedResponse']
@@ -35,6 +35,13 @@ export function getDesignTask(
   return apiFetch<DesignTaskSnapshot>(`/api/v1/design-tasks/${encodeURIComponent(taskId)}`, {
     headers: { Authorization: `Task ${taskAccessToken}` },
     signal: signal ?? null,
+  })
+}
+
+export function deleteDesignTask(taskId: string, taskAccessToken: string): Promise<void> {
+  return apiFetchEmpty(`/api/v1/design-tasks/${encodeURIComponent(taskId)}`, {
+    method: 'DELETE',
+    headers: { Authorization: `Task ${taskAccessToken}` },
   })
 }
 

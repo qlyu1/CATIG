@@ -31,9 +31,9 @@ const visibleTargets = computed(() => props.specification?.targets.slice(0, 12) 
 const hiddenTargetCount = computed(
   () => Math.max((props.specification?.targets.length ?? 0) - visibleTargets.value.length, 0),
 )
-const acknowledgedWarningCount = computed(
-  () => props.specification?.acknowledged_warnings?.length ?? 0,
-)
+const visibleWarnings = computed(() => (props.specification?.acknowledged_warnings ?? [])
+  .filter(code => code !== 'TARGETS_SKIPPED' || !props.specification?.skipped_targets?.length))
+const acknowledgedWarningCount = computed(() => visibleWarnings.value.length)
 const matchedSampleCount = computed(() => {
   const strategy = props.specification?.strategy
   return strategy?.kind === 'regulatory' ? (strategy.matched_sample_ids?.length ?? 0) : 0
@@ -201,8 +201,14 @@ function warningLabel(code: string): string {
       </div>
 
       <section class="review-section review-targets">
-        <header>
+        <header class="review-targets__header">
           <h2>{{ $t('design.review.targetList') }}</h2>
+          <NTag
+            size="small"
+            :bordered="false"
+          >
+            {{ $t('design.review.includedGenes', { count: props.specification.targets.length }) }}
+          </NTag>
         </header>
         <div class="review-target-list">
           <div
@@ -216,12 +222,11 @@ function warningLabel(code: string): string {
             {{ $t('design.review.moreTargets', { count: hiddenTargetCount }) }}
           </span>
         </div>
+        <SkippedTargetsNotice
+          :targets="props.specification.skipped_targets ?? []"
+          planned
+        />
       </section>
-
-      <SkippedTargetsNotice
-        :targets="props.specification.skipped_targets ?? []"
-        planned
-      />
 
       <div
         v-if="acknowledgedWarningCount"
@@ -232,7 +237,7 @@ function warningLabel(code: string): string {
         </div>
         <div>
           <NTag
-            v-for="code in props.specification.acknowledged_warnings"
+            v-for="code in visibleWarnings"
             :key="code"
             size="small"
             type="warning"
@@ -297,6 +302,14 @@ function warningLabel(code: string): string {
             @update:value="emit('updateNotificationEmail', $event)"
           />
         </NFormItem>
+        <p class="review-notification__privacy">
+          <span>{{ $t('publicPages.notificationPrivacy') }}</span>
+          <a
+            href="/privacy"
+            target="_blank"
+            rel="noopener noreferrer"
+          >{{ $t('publicPages.navigation.privacy') }}</a>
+        </p>
       </div>
     </template>
 

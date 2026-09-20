@@ -4,9 +4,8 @@ import type { GeneResolveResponse } from '@/types/design'
 type Row = DeepReadonly<GeneResolveResponse['results'][number]>
 
 export const isIdentifiedGene = (row: Row) => row.status === 'resolved' && row.candidates.length === 1
-export const isProteinQueryFailure = (row: Row) => row.status === 'error'
-  && (row.protein_lookup_issue === 'unavailable' || row.lookup_error_code === 'UNIPROT_UNAVAILABLE')
-export const isUnfinishedGene = (row: Row) => ['pending', 'protein'].includes(row.status)
+export const isLookupFailure = (row: Row) => row.status === 'error' && !isUnfinishedGene(row)
+export const isUnfinishedGene = (row: Row) => row.status === 'pending'
   || ['IDENTIFICATION_CANCELLED', 'IDENTIFICATION_INCOMPLETE', 'ORGANISM_CHANGED'].includes(row.lookup_error_code ?? '')
 
 export function geneSelectionSummary(rows: readonly Row[]) {

@@ -174,7 +174,7 @@ def _task_message(config: EmailConfig, task: DesignTaskRecord, token: str) -> tu
         TaskStatus.INTERRUPTED: "已中断 / interrupted",
     }.get(status, status.value)
     link = f"{config.frontend_base_url}/tasks/{quote(task.public_id, safe='')}#access_token={quote(token, safe='')}"
-    subject = f"Vivo-sgRNA 任务{label} · {project}"
+    subject = f"ContextTSS-CRISPR 任务{label} · {project}"
     body = (
         f"项目: {project}\n"
         f"任务 ID: {task.public_id}\n"

@@ -131,7 +131,7 @@ def publish_artifact_files(
             for item in files
         ]
         run_identity_inputs = {
-            "pipeline": "vivo-sgrna-v2",
+            "pipeline": task.profile_id,
             "specification_checksum": task.specification_checksum,
             "algorithm_profile": {"id": task.profile_id, "version": task.profile_version},
             "reference_release_id": task.reference_release_id,
@@ -144,7 +144,7 @@ def publish_artifact_files(
             "algorithm_profile": {"id": task.profile_id, "version": task.profile_version},
             "reference_release_id": task.reference_release_id,
             "reference_snapshot": reference_snapshot.model_dump(mode="json"),
-            "pipeline": "vivo-sgrna-v2",
+            "pipeline": task.profile_id,
             "run_identity": {
                 "sha256": _canonical_sha256(run_identity_inputs),
                 "inputs": run_identity_inputs,

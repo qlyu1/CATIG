@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import sqlite3
+from functools import partial
 from pathlib import Path
 
 import pytest
@@ -16,15 +17,63 @@ from app.resources import ReferenceRegistry
 from tests.factories import valid_payload
 
 
-@pytest.mark.parametrize("generic_fallback", [None, "FANTOM_ANNOTATION_MISSING", "FANTOM_ACTIVITY_INSUFFICIENT"])
+@pytest.mark.parametrize('mode', ['CRISPRi', 'CRISPRa'])
+def test_pipeline_keeps_low_activity_failure_without_generating_or_assessing_guides(
+    reference_data_dir, tmp_path, monkeypatch, mode,
+):
+    from dataclasses import fields
+
+    from app.design.transcript_catalog import TranscriptCatalog
+    from tests.test_tss import install_catalog
+
+    registry = ReferenceRegistry(reference_data_dir)
+    database = registry.file_for('annotation.gencode', 'query_database')
+    install_catalog(database)
+    paths = {field.name: tmp_path / 'unused' for field in fields(PipelineResources)}
+    paths.update(
+        gene_catalog=database,
+        fantom_catalog=registry.file_for('expression.fantom5', 'query_database'),
+        human_expression_matrix=registry.file_for('expression.fantom5', 'human_tpm_matrix'),
+        human_fasta=registry.file_for('genome.human.hg38', 'fasta'),
+        human_fasta_index=registry.file_for('genome.human.hg38', 'fai'),
+    )
+
+    def unexpected_work(*args, **kwargs):
+        pytest.fail('Low activity must not trigger generic TSS lookup, candidate generation or off-target search')
+
+    monkeypatch.setattr(TranscriptCatalog, 'select', unexpected_work)
+    monkeypatch.setattr('app.design.pipeline.run_crispritz', unexpected_work)
+    monkeypatch.setattr('app.design.candidates.sequence_quality', unexpected_work)
+    payload = valid_payload()
+    payload['experiment']['mode'] = mode
+    payload['strategy'].update(minimum_tpm=10000.0, allow_tss_fallback=True)
+    run = run_design_pipeline(
+        DesignSpecification.model_validate(payload), task_id='tsk_inactive_0123456789',
+        reference_release_id='test', resources=PipelineResources(**paths), output_directory=tmp_path / 'output',
+    )
+    gene = run.result.genes[0]
+    assert gene.failure_code == 'NO_ACTIVE_TSS'
+    assert gene.candidate_count == gene.selected_guide_count == 0
+    assert gene.target_evidence.fallback_reason is None
+    assert gene.target_evidence.selection_attempts == (('fantom5', 'no_active_tss'),)
+    assert run.result.off_target.status == 'not_run'
+    assert run.result.tss_selection_policy == 'fantom-annotation-missing-fallback-v4'
+
+
+@pytest.mark.parametrize("generic_fallback", [None, "FANTOM_ANNOTATION_MISSING"])
 @pytest.mark.parametrize("context_case", ["clear", "overlap", "unavailable"])
+@pytest.mark.parametrize("batch_size", [1, 4096])
 def test_real_pipeline_orders_specificity_before_selection_and_writes_outputs(
     tmp_path: Path,
     reference_data_dir: Path,
     monkeypatch: pytest.MonkeyPatch,
     generic_fallback: str | None,
     context_case: str,
+    batch_size: int,
 ) -> None:
+    from app.design import pipeline
+
+    monkeypatch.setattr(pipeline, "assess_library", partial(pipeline.assess_library, batch_size=batch_size))
     registry = ReferenceRegistry(reference_data_dir)
     if generic_fallback:
         from tests.test_tss import install_catalog
@@ -48,8 +97,6 @@ def test_real_pipeline_orders_specificity_before_selection_and_writes_outputs(
     payload["skipped_targets"] = [
         {"gene_id": "ENSG00000999999", "gene_symbol": "SKIPPED", "issue_code": "NO_ACTIVE_TSS"}
     ]
-    if generic_fallback == "FANTOM_ACTIVITY_INSUFFICIENT":
-        payload["strategy"]["minimum_tpm"] = 10000.0
     specification = DesignSpecification.model_validate(payload)
     events: list[tuple[str, float]] = []
     counters: list[ProgressDetails] = []
@@ -90,6 +137,7 @@ def test_real_pipeline_orders_specificity_before_selection_and_writes_outputs(
                 mismatch_site_counts=(1, 0, 0, 0),
                 cfd_risk_sum=0.0,
                 cfd_specificity_score=100,
+                mit_specificity_score=100,
                 maximum_off_target_cfd=0.0,
                 top_off_targets=(),
                 passed=True,
@@ -123,13 +171,26 @@ def test_real_pipeline_orders_specificity_before_selection_and_writes_outputs(
     run = run_design_pipeline(
         specification,
         task_id="tsk_0123456789abcdef",
-        reference_release_id="vivo-sgrna-reference-2026.09",
+        reference_release_id="contexttss-crispr-reference-2026.09",
         resources=resources,
         output_directory=tmp_path / "output",
         progress=record_progress,
     )
     result_json = json.loads((tmp_path / "output" / "result.json").read_text())
     assert result_json["skipped_targets"] == payload["skipped_targets"]
+    assert result_json["selection_rules"]["minimum_mit_score"] == 50
+    assert result_json["selection_rules"]["candidates_per_gene"] == 40
+    assert result_json["off_target"]["score_model"] == "CFD + MIT"
+    for gene_result in run.result.genes:
+        assert gene_result.position_windows["standard"] == (-50, 300)
+        assert gene_result.selection_audit is not None
+        assert gene_result.selection_audit.candidate_pool_count == gene_result.shortlist_count
+        for guide_result in gene_result.guides:
+            if guide_result.shortlist_rank is not None:
+                assert guide_result.specificity is not None
+                assert guide_result.qc_passed is not None
+            if guide_result.decision == "selected":
+                assert guide_result.final_selection_phase in {"DIVERSE_BIN", "BIN_BACKFILL"}
     assert all(gene["gene_id"] != "ENSG00000999999" for gene in result_json["genes"])
 
     assert list(dict.fromkeys(stage for stage, _ in events)) == [
@@ -160,6 +221,8 @@ def test_real_pipeline_orders_specificity_before_selection_and_writes_outputs(
     assert counters[-1].selected_guides == run.result.summary.selected_guide_count
     assert counters[-1].candidate_count == run.result.summary.candidate_count
     assert counters[-1].assessed_sequences == run.result.off_target.searched_guide_count
+    assert counters[-1].assessed_sequences == counters[-1].total_sequences
+    assert counters[-1].round_number == counters[-1].total_rounds
     if run.result.off_target.searched_guide_count:
         phases = [item.phase for item in counters]
         assert phases.index("searching") < phases.index("scoring") < phases.index("finalizing")
@@ -173,7 +236,7 @@ def test_real_pipeline_orders_specificity_before_selection_and_writes_outputs(
         run_design_pipeline(
             specification,
             task_id="tsk_0123456789abcdef",
-            reference_release_id="vivo-sgrna-reference-2026.09",
+            reference_release_id="contexttss-crispr-reference-2026.09",
             resources=resources,
             output_directory=tmp_path / "failed-output",
             progress=lambda stage, value, details: events.append((stage, value)),
@@ -186,7 +249,7 @@ def test_real_pipeline_orders_specificity_before_selection_and_writes_outputs(
     no_candidates = run_design_pipeline(
         specification,
         task_id="tsk_empty_0123456789",
-        reference_release_id="vivo-sgrna-reference-2026.09",
+        reference_release_id="contexttss-crispr-reference-2026.09",
         resources=resources,
         output_directory=tmp_path / "empty-output",
     )
@@ -346,6 +409,7 @@ def test_knockout_pipeline_uses_cds_evidence_before_specificity(
                 mismatch_site_counts=(1, 0, 0, 0),
                 cfd_risk_sum=0.0,
                 cfd_specificity_score=100,
+                mit_specificity_score=100,
                 maximum_off_target_cfd=0.0,
                 top_off_targets=(),
                 passed=True,
@@ -379,13 +443,13 @@ def test_knockout_pipeline_uses_cds_evidence_before_specificity(
     run = run_design_pipeline(
         specification,
         task_id="tsk_ko0123456789abcdef",
-        reference_release_id="vivo-sgrna-reference-2026.09",
+        reference_release_id="contexttss-crispr-reference-2026.09",
         resources=resources,
         output_directory=tmp_path / "ko-output",
     )
 
     gene = run.result.genes[0]
-    assert run.result.schema_version == "1.3"
+    assert run.result.schema_version == "1.4"
     assert gene.target_evidence.kind == "cds"
     assert gene.target_evidence.selection_method == "longest_cds_fallback"
     assert gene.selected_guide_count == 1

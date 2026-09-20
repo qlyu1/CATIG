@@ -7,9 +7,9 @@ from starlette.concurrency import run_in_threadpool
 
 from app.api.routes import ReferenceRegistryDependency
 from app.api.schemas import GeneIdentifyEvent, GeneResolveItem, GeneResolveRequest
-from app.design.gene_catalog import GeneCatalog
 from app.design.models import Organism
 from app.genes.files import MAX_FILE_BYTES, parse_target_file
+from app.genes.identifiers import IdentifierCatalog
 from app.genes.service import stream_identification
 from app.tasks.service import TaskServiceError
 
@@ -56,8 +56,8 @@ async def identify_genes(
     unique: dict[str, GeneResolveItem] = {}
     for item in items:
         unique.setdefault(item.value.lower(), item)
-    catalog = GeneCatalog(registry.file_for("annotation.gencode", "query_database"))
+    catalog = IdentifierCatalog.from_registry(registry)
     return GeneStreamResponse(
-        stream_identification(list(unique.values()), organism.species, catalog, request.app.state.uniprot),
+        stream_identification(list(unique.values()), organism.species, catalog),
         media_type="application/x-ndjson", headers={"Cache-Control": "no-store", "X-Accel-Buffering": "no"},
     )

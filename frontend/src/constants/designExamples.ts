@@ -1,9 +1,11 @@
 import type { ExperimentDraft, Species, StrategyDraft } from '@/types/design'
 
 // Gene-only examples: no experiment or strategy configuration is applied.
+// Symbol, UniProt, Ensembl gene, HGNC/MGI, RefSeq; each maps to a distinct gene.
+// Verified against the local identifiers-2026.09.18 index for both species.
 export const EXAMPLE_GENES: Readonly<Record<Species, readonly string[]>> = {
-  human: ['MYH7', 'TP53', 'BRCA1', 'EGFR'],
-  mouse: ['Myh7', 'Trp53', 'Brca1', 'Egfr'],
+  human: ['TP53', 'P12883', 'ENSG00000012048', 'HGNC:3236', 'NM_001101'],
+  mouse: ['Trp53', 'Q91Z83', 'ENSMUSG00000017146', 'MGI:95294', 'NM_007393'],
 }
 
 export interface DesignExample {
@@ -29,7 +31,7 @@ const mouseExperiment: ExperimentDraft = {
   ...humanExperiment, species: 'mouse', assembly: 'mm10',
 }
 
-// Inputs checked against vivo-sgrna-reference-2026.09-tss3. These are parameter
+// Inputs checked against contexttss-crispr-reference-2026.09-tss3. These are parameter
 // examples, not completed results; preflight is always run against live resources.
 export const DESIGN_EXAMPLES: readonly DesignExample[] = [
   {
@@ -87,8 +89,8 @@ export const DESIGN_EXAMPLES: readonly DesignExample[] = [
     targetText: 'ENSG00000092054', strategy: {},
   },
   {
-    id: 'lowActivity', group: 'workflow',
-    experiment: { ...humanExperiment, projectName: 'MYH7 · Low activity fallback' },
+    id: 'lowActivity', group: 'boundary',
+    experiment: { ...humanExperiment, projectName: 'MYH7 · Low activity' },
     targetText: 'ENSG00000092054',
     strategy: { contextId: 'human:liver-adult-70df6b5a', contextLabel: 'liver, adult', allowTssFallback: true },
   },

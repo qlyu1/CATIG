@@ -25,7 +25,6 @@ from app.api.schemas import (
     DesignTaskSnapshot,
     ExpressionContext,
     ExpressionContextSearchResponse,
-    GeneResolution,
     GeneResolveRequest,
     GeneResolveResponse,
     HealthCheck,
@@ -40,7 +39,6 @@ from app.api.schemas import (
 )
 from app.db import Database, DesignPreflightRecord, DesignTaskRecord, TaskArtifactRecord
 from app.design.fantom import FantomCatalog
-from app.design.gene_catalog import GeneCatalog
 from app.design.models import (
     DesignSpecification,
     Nuclease,
@@ -66,12 +64,14 @@ from app.design.validation import (
     specification_checksum,
     validate_specification_dependencies,
 )
+from app.genes.identifiers import IdentifierCatalog
 from app.resources import ReferenceRegistry
 from app.settings import Settings
 from app.tasks.artifacts import ArtifactError, resolve_artifact_path, task_workspace, write_artifact_archive
 from app.tasks.diagnostics import read_diagnostic
 from app.tasks.models import TaskStage, TaskStatus
 from app.tasks.result_queries import get_result_index
+from app.tasks.retention import delete_authorized_task
 from app.tasks.service import (
     TaskCreation,
     TaskServiceError,
@@ -230,20 +230,8 @@ def resolve_genes(
     if not registry.supports(organism.species.value, organism.assembly.value):
         raise TaskServiceError("CAPABILITY_UNAVAILABLE", "Organism and assembly are not available", status=422)
 
-    catalog = GeneCatalog(registry.file_for("annotation.gencode", "query_database"))
-    results: list[GeneResolution] = []
-    for resolution in catalog.resolve_many(
-        [(item.value, item.source, item.source_row) for item in payload.items],
-        species=organism.species,
-    ):
-        results.append(
-            GeneResolution(
-                input_value=resolution.input_value,
-                status=resolution.status,
-                candidates=list(resolution.candidates),
-            )
-        )
-    return GeneResolveResponse(results=results)
+    catalog = IdentifierCatalog.from_registry(registry)
+    return GeneResolveResponse(results=catalog.resolve_many(payload.items, organism.species))
 
 
 @router.get(
@@ -429,6 +417,22 @@ async def read_design_task(
             session, task_id=task_id, access_token=access_token, include_specification=False
         )
     return _task_snapshot(task)
+
+
+@router.delete(
+    "/design-tasks/{task_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    response_class=Response,
+    tags=["Design Tasks"],
+)
+async def delete_design_task(
+    task_id: str, request: Request, authorization: TaskAuthorization = None,
+) -> Response:
+    await delete_authorized_task(
+        cast(Database, request.app.state.database), get_app_settings(request),
+        task_id=task_id, access_token=_task_access_token(authorization),
+    )
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
 @router.get(

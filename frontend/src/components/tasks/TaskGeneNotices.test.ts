@@ -18,6 +18,7 @@ describe.each(['zh-CN', 'en-US'])('TaskGeneNotices (%s)', locale => {
   it('combines warnings with readable titles and inline codes without tooltips', () => {
     const wrapper = setup('GUIDE_QUOTA_NOT_MET', 'FANTOM_ANNOTATION_MISSING')
     expect(wrapper.findAll('.n-alert')).toHaveLength(1)
+    expect(wrapper.find('.n-alert__title').exists()).toBe(false)
     expect(wrapper.findAll('.notice-list li')).toHaveLength(2)
     expect(wrapper.text()).toContain(locale === 'zh-CN' ? '通过筛选的 Guide 数量不足' : 'Fewer eligible guides than requested')
     expect(wrapper.text()).toContain(locale === 'zh-CN' ? '已回退通用 TSS' : 'generic TSS used')

@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import {
   cancelDesignTask,
+  deleteDesignTask,
   getDesignTaskDiagnostic,
   getDesignTask,
   retryDesignTask,
@@ -17,6 +18,16 @@ function jsonResponse(body: object): Response {
 }
 
 describe('task services', () => {
+  it('deletes with task authorization and accepts an empty 204 response', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(new Response(null, { status: 204 }))
+    vi.stubGlobal('fetch', fetchMock)
+    await expect(deleteDesignTask('tsk_test/extra', 'tat_private')).resolves.toBeUndefined()
+    const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit]
+    expect(url).toBe('/api/v1/design-tasks/tsk_test%2Fextra')
+    expect(init.method).toBe('DELETE')
+    expect(new Headers(init.headers).get('Authorization')).toBe('Task tat_private')
+    expect(url).not.toContain('tat_private')
+  })
   afterEach(() => {
     vi.unstubAllGlobals()
   })

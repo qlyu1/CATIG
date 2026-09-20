@@ -1,4 +1,4 @@
-# Vivo-sgRNA v2 后端架构
+# ContextTSS-CRISPR v2 后端架构
 
 > 状态：Maintained（R1 范围已实现）  
 > 适用范围：FastAPI、SQLite、Design Worker、管理后台 API 与任务访问  
@@ -51,18 +51,18 @@ Worker 在领取任务前校验编译产物与参考源码匹配。venv 与 Cond
 
 基因列表准备由 `genes/` 模块负责，独立于设计任务执行。`POST /api/v1/genes/identify` 接收一次 JSON 列表（最大 8 MB），或携带 `filename`、`species`、`assembly` 查询参数的原始文件字节（最大 2 MB）。文件支持 UTF-8 CSV、TSV、TXT，读取第一列，首格为 `gene`、`geneName`、`gene_name` 时跳过表头，按输入 ID 去重并保留首次出现的原始行号；文件只在内存中处理。基因总数由输入字节约束，不设固定条目上限。
 
-识别响应使用 `application/x-ndjson`：先发送完整 `inputs`，再分批发送按输入索引定位的 `results`，以 `progress` 标记阶段，最后发送 `complete`；流中异常使用 `error`，等待外部查询时每 5 秒发送空行心跳。每次识别只扫描一次所选物种的 GENCODE 目录，后续本地分批匹配与蛋白名称再次匹配复用请求内的 `GeneLookup`。单项格式和参考记录异常保留为结果，科学设计规则不受影响。
+识别响应使用 `application/x-ndjson`：先发送完整 `inputs`，再每 1000 项发送按输入索引定位的 `results`，最后发送 `complete`；流中异常使用 `error`。`genes/identifiers.py` 通过只读 SQLite 索引按物种批量查询，每次 SQL 最多包含 400 个输入键，阻塞查询在线程池中执行。运行期间完全本地识别；单项无效输入、歧义和未匹配结果不阻断其余输入。
 
-仅本地未命中且符合 accession 格式的输入进入 UniProt。`genes/uniprot.py` 使用应用生命周期内的 HTTP 客户端复用连接，每批最多 50 项，每个 API 进程共享 4 个外部请求并发名额；HTTP 操作超时 12 秒，单次调用含重试总时限 30 秒。429/502/503/504 在允许的短暂等待后最多重试一次，较长 Retry-After 交由用户稍后重试。返回结果按 accession 关联，异构体和未直接对应的旧 accession 单独查询；校验物种并提取所有主基因名称，多个名称保留歧义。请求取消会清理尚未完成的查询。服务端部署需能通过 HTTPS 访问 `rest.uniprot.org`；浏览器 CSP 仅需放行本项目 API。
+索引由 `scripts/reference_identifiers.py` 在现有准备脚本中构建，来源固定为 HGNC complete set 和 MGI Sequence、List2、Gene Model Coord。来源地址、文件摘要、构建版本、统计和当前注释摘要保存在数据库 metadata 中；映射保存官方身份、官方名称、输入命名空间及当前 GENCODE gene ID。小鼠外部报告仅使用 ID 关联，不使用 GRCm39 坐标替换 mm10 坐标。详细操作见根目录 README。
 
-Accession 筛选遵循 [UniProt 官方格式](https://www.uniprot.org/help/accession_numbers)，支持 6 位、10 位编号及异构体后缀，匹配时忽略大小写、查询时统一大写。本地精确匹配优先，格式匹配只表示可进入在线查询。`Inactive` 记录先于物种字段解析，区分已删除和其他停用条目；它们与未找到、物种不符、缺少基因名称一起作为非重试结果保留。网络异常、超时、429 和服务端错误归为 `unavailable`，可由用户重试；请求被拒绝和响应格式异常分别记录为 `request_rejected`、`invalid_response`，供诊断或改用基因标识。
+官方标准名称优先于别名，稳定 ID 优先精确关联；大小写不影响识别，已知序列 ID 可去除数字版本号，UniProt 异构体后缀保留。多基因关联保留歧义，映射到官方名称但缺少当前注释的记录返回 `mapping_issue=not_in_reference`，PubMed 前缀返回 `unsupported_identifier`。`mapped_symbols` 和 `matched_by` 提供名称与匹配类型，科学计算继续使用本地注释中的名称和 gene ID。索引缺失或注释版本不匹配时返回 `GENE_IDENTIFIERS_UNAVAILABLE`，要求重建索引。
 
 ```text
 backend/
 ├── app/
 │   ├── api/                 # 路由、HTTP schema、认证和Problem Details
 │   ├── design/              # 设计模式、算法组件和DesignSpecification
-│   ├── genes/               # 列表文件解析、流式识别与 UniProt 查询
+│   ├── genes/               # 列表文件解析、本地 ID 映射与流式识别
 │   ├── tasks/               # 任务模型、访问控制、服务和产物
 │   ├── db/                  # SQLAlchemy、SQLite和Repository
 │   ├── resources/           # 参考资源registry与adapter
@@ -245,6 +245,12 @@ task ID 用于定位资源，访问权由单任务 token 授予。token 的授�
 
 token 通过受控请求头传输，分析事件仅记录任务公共 ID 和脱敏诊断字段。用户主动生成的跨浏览器访问链接将 token 放入 URL Fragment；Fragment 不进入 HTTP 请求，前端读取后立即清理地址栏，并在服务端校验通过后保存到目标浏览器。邮件通知复用相同的单任务授权边界。
 
+`DELETE /design-tasks/{task_id}` 使用相同 Task 授权，成功返回 204。仅允许删除完成、失败、取消或中断且无 Worker 租约的任务；活动任务或通知处于有效发送租约时返回 `TASK_NOT_DELETABLE`（409）。缺少或错误凭据统一返回 `TASK_NOT_FOUND`（404）。
+
+`tasks/retention.py` 为用户删除、自动保留期清理及维护 CLI 提供共用服务。Worker 按北京时间（UTC+8）每日清理，默认 02:00；后台运行设置以 `task_cleanup_minute_of_day` 保存当天分钟数（0–1439，默认 120），每分钟读取配置并判断是否到点，只有到期才执行任务扫描。`system_settings` 中的内部日期标记通过原子写入保证同一天只领取一次清理，重启及多个 Worker 不重复执行。启动时已过当天时间且尚未执行则补执行，当天已领取后的配置变更从次日采用；清理异常或中断在次日再次尝试。
+
+清理以 `task_retention_days` 和最后更新时间判断过期；每批查询 100 个 ID，逐任务短事务删除，不加载大规格 JSON。条件 DELETE 防止与重试、领取及邮件发送竞态；共享预检记录保留。数据库事务内先写入 `runtime/task-deletions/{task_id}` 空标记，提交后在线程中清理文件，失败下轮重试；重试只处理已无数据库记录且路径安全的标记，回滚后仍存在的任务不会被误删。后台循环独立于计算槽位，单轮错误不会停止任务执行。
+
 ### 6.3 任务邮件通知
 
 任务规范中的 `notification_email` 为可选字段。提交时若填写地址，服务端会创建邮件投递记录，并在任务进入完成、失败、取消或中断状态后，由 Design Worker 内独立通知循环领取发送。发送失败按指数退避重试，超过次数后标记为 `failed`。`sending` 以更新时间作为租约，过期后恢复或标记失败；任务重试轮换通知标识，旧发送结果无法覆盖新执行的通知状态。SMTP 为至少一次投递，极端故障可能产生重复邮件。
@@ -300,7 +306,7 @@ SQLite 开启 WAL 和 `busy_timeout`，运行阶段使用边界明确的短事�
 
 任务创建时同步保存固定大小的 `design_tasks.summary`（项目名称、物种、组装、设计模式及基因数）；状态轮询只加载摘要和运行字段，完整 `specification` 留给执行及配置读取。增量迁移为已有任务补齐摘要。任务元数据共用主库，任务结果使用独立的只读 SQLite 索引；部署保持单机本地磁盘，计算并发依据实测峰值内存和单任务线程数配置。
 
-`genes_candidates_done` 与 `genes_finalized` 分别累计候选阶段处理和结果整理的基因数，跨阶段保持；`genes_with_scores / genes_for_assessment` 表示已有至少一条已准入候选获得评分的基因数 / 有可评估候选的基因数。该计数区别于评估完成和最终入选配额。共享序列按各基因准入情况计入，硬过滤未通过的候选排除于评估范围。`round_genes` 统计本轮外部搜索涉及的基因数，`round_sequences` 统计去重后的序列数。`progress` 保留为 Worker 内部的单调阶段位置，界面使用阶段和真实计数表达进度。
+`genes_candidates_done` 与 `genes_finalized` 分别累计候选阶段处理和结果整理的基因数，跨阶段保持；`genes_with_scores / genes_for_assessment` 表示候选池已全部评分的基因数 / 有可评估候选的基因数，与最终入选配额区分。共享序列按各基因候选池计入。`round_genes` 统计本批外部搜索涉及的基因数，`round_sequences` 统计本批去重序列数；`total_sequences`、`total_rounds` 在候选池冻结后确定，`assessed_sequences` 累计已评分序列。全局选择只在全部批次完成后执行。`progress` 为内部单调阶段位置，界面使用阶段和真实计数表达进度。
 
 `gene_step` 表示当前基因的内部工作：靶点证据解析、候选生成、结果整理或阶段已处理。调控模式和敲除模式在完成证据解析后，通过 `ModeBuildContext.on_evidence_resolved` 通知流水线进入候选生成，计算规则保持独立。已上报基因的内部步骤变化即时发送；快速连续处理其他基因时沿用汇总限频，前端展示最新快照。
 
@@ -322,7 +328,7 @@ max_concurrent_tasks × crispritz_threads_per_task ≤ CPU安全上限
 
 当前实现使用 snapshot 轮询。后续增加 SSE 时，应单独定义事件会话、事件保留窗口、`Last-Event-ID` 恢复和多标签页行为，并保持与 snapshot 接口相同的任务授权边界。
 
-结果查询复用 task token 授权，在线程池中读取任务级 `result_index.sqlite3`。`GET /design-tasks/{task_id}/result/overview` 返回轻量统计；`/result/genes` 支持 `q`、状态、页码和每页数量（1–100），按规范顺序稳定分页；`/result/genes/{gene_id}` 仅返回单基因入选及备用详情。跳过项在列表保留原因，无候选详情。完整 `result.json` 和全部候选继续通过受保护产物接口提供。
+结果查询复用 task token 授权，在线程池中读取任务级 `result_index.sqlite3`。`GET /design-tasks/{task_id}/result/overview` 返回轻量统计；`/result/genes` 支持 `q`、状态、页码和每页数量（1–100），按规范顺序稳定分页；`/result/genes/{gene_id}` 返回单基因固定候选池及选择审计，包含 QC 未通过项。跳过项在列表保留原因，无候选详情。完整 `result.json` 和池外候选审计通过受保护产物接口提供。CSV 标准导出仍仅包含入选项，备用导出明确筛选 selected/backup，不混入池内 QC 失败项。
 
 索引与结果同时生成和发布。已有结果首次访问时从校验后的产物构建任务内查询缓存，按索引版本、结果 SHA-256 和规范 checksum 标识，通过临时目录原子发布；后续翻页复用索引。文件完整性检查采用有界缓存，文件身份或修改标记变化时重新校验。该投影独立于主数据库 schema。
 

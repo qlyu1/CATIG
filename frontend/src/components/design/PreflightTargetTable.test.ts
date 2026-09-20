@@ -14,7 +14,7 @@ const targets = (count: number): DesignPreflightResponse['targets'] => Array.fro
   gene_id: `ENSG${i}`, gene_symbol: `GENE_${i}`, readiness: i % 3 === 0 ? 'blocked' : 'ready',
   evidence_kind: 'tss', evidence_count: 2, selected_count: i % 3 === 0 ? 0 : 1,
   source: i % 3 === 2 ? 'mane_select' : 'fantom5',
-  fallback_reason: i % 3 === 2 ? 'FANTOM_ACTIVITY_INSUFFICIENT' : null,
+  fallback_reason: i % 3 === 2 ? 'FANTOM_ANNOTATION_MISSING' : null,
   issue_code: i % 3 === 0 ? 'NO_ACTIVE_TSS' : null,
 }))
 

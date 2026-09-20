@@ -38,7 +38,7 @@ def main() -> NoReturn:
                 "schema_version": "1.3",
                 "task_id": args.task_id,
                 "scientific_status": "failed",
-                "algorithm_profile_id": "vivo-sgrna-v2",
+                "algorithm_profile_id": "contexttss-crispr-v2",
                 "algorithm_profile_version": "0.2.0",
                 "reference_release_id": args.reference_release,
                 "summary": {

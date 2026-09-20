@@ -11,7 +11,14 @@ from app.design.gene_catalog import CodingTranscript, KnockoutTargetSelection
 from app.design.genome import IndexedFasta, reverse_complement
 from app.design.models import CrisprMode, ResolvedTarget
 from app.design.nuclease import SPCAS9_NGG, NucleaseProfile
-from app.design.profile import ACTIVITY_MODEL_CRISPRA, ACTIVITY_MODEL_CRISPRI, ACTIVITY_MODEL_KO
+from app.design.profile import (
+    ACTIVITY_MODEL_CRISPRA,
+    ACTIVITY_MODEL_CRISPRI,
+    ACTIVITY_MODEL_KO,
+    CANDIDATES_PER_GENE,
+    CANDIDATES_PER_POSITION_BIN,
+    POSITION_BIN_WIDTH_BP,
+)
 from app.design.tss import TssSite
 
 GuideStrand = Literal["+", "-"]
@@ -92,6 +99,12 @@ class GuideCandidate:
     local_rank: int
     shortlist_rank: int | None
     off_target_status: OffTargetStatus
+    position_bin_id: str | None = None
+    position_bin_start_bp: int | None = None
+    position_bin_end_bp: int | None = None
+    position_bin_rank: int | None = None
+    position_selection_round: int | None = None
+    pool_exclusion_reason: str | None = None
 
 
 @dataclass(frozen=True)
@@ -242,7 +255,7 @@ def build_regulatory_shortlist(
             )
         )
 
-    finalized, shortlist = _rank_and_shortlist(candidates, guides_per_gene=guides_per_gene)
+    finalized, shortlist = _rank_and_shortlist(candidates, guides_per_gene=guides_per_gene, mode=mode)
     return RegulatoryCandidateSet(target, (site,), finalized, shortlist)
 
 
@@ -250,6 +263,7 @@ def merge_regulatory_candidate_sets(
     candidate_sets: tuple[RegulatoryCandidateSet, ...],
     *,
     guides_per_gene: int,
+    mode: CrisprMode = CrisprMode.CRISPRI,
 ) -> RegulatoryCandidateSet:
     if not candidate_sets:
         raise ValueError("at least one regulatory candidate set is required")
@@ -261,11 +275,12 @@ def merge_regulatory_candidate_sets(
     for candidate_set in candidate_sets:
         for candidate in candidate_set.candidates:
             existing = best_by_id.get(candidate.id)
-            if existing is None or _local_rank_key(candidate) < _local_rank_key(existing):
+            if existing is None or _pool_rank_key(candidate) < _pool_rank_key(existing):
                 best_by_id[candidate.id] = candidate
     finalized, shortlist = _rank_and_shortlist(
         list(best_by_id.values()),
         guides_per_gene=guides_per_gene,
+        mode=mode,
     )
     peaks = tuple(peak for candidate_set in candidate_sets for peak in candidate_set.tss_peaks)
     return RegulatoryCandidateSet(target, peaks, finalized, shortlist)
@@ -399,25 +414,103 @@ def _rank_and_shortlist(
     candidates: list[GuideCandidate],
     *,
     guides_per_gene: int,
+    mode: CrisprMode | None = None,
 ) -> tuple[tuple[GuideCandidate, ...], tuple[GuideCandidate, ...]]:
+    # Stage A uses a fixed replacement pool, independent of the final quota.
+    # Keep every enumerated locus for audit, including pool exclusions.
     ranked = tuple(
         replace(candidate, local_rank=rank)
         for rank, candidate in enumerate(sorted(candidates, key=_local_rank_key), start=1)
     )
-    eligible = [candidate for candidate in ranked if candidate.hard_filter_pass]
-    shortlist_limit = max(20, guides_per_gene * 5)
-    shortlisted_ids = {candidate.id for candidate in eligible[:shortlist_limit]}
-    shortlist_rank = {candidate.id: rank for rank, candidate in enumerate(eligible[:shortlist_limit], start=1)}
-    finalized = tuple(
-        replace(
-            candidate,
-            shortlist_rank=shortlist_rank.get(candidate.id),
-            off_target_status="pending" if candidate.id in shortlisted_ids else "not_shortlisted",
+    annotated: list[GuideCandidate] = []
+    for candidate in ranked:
+        context = candidate.targeting_context
+        if isinstance(context, RegulatoryGuideContext):
+            if mode not in MODE_WINDOWS:
+                raise ValueError("TSS candidate pools require an explicit regulatory mode")
+            anchor = MODE_WINDOWS[mode]["standard"][0]
+            start = anchor + ((context.relative_to_tss_bp - anchor) // POSITION_BIN_WIDTH_BP) * POSITION_BIN_WIDTH_BP
+            candidate = replace(
+                candidate,
+                position_bin_id=f"{context.tss_peak_id}:{start}:{start + POSITION_BIN_WIDTH_BP - 1}",
+                position_bin_start_bp=start,
+                position_bin_end_bp=start + POSITION_BIN_WIDTH_BP - 1,
+            )
+        # Rebuild pool membership after merging TSSs; no per-TSS cap can leak through.
+        annotated.append(
+            replace(candidate, position_bin_rank=None, position_selection_round=None, pool_exclusion_reason=None)
         )
-        for candidate in ranked
+    eligible = [candidate for candidate in annotated if candidate.hard_filter_pass]
+    unique: dict[str, GuideCandidate] = {}
+    for candidate in sorted(eligible, key=_pool_rank_key):
+        unique.setdefault(candidate.sequence, candidate)
+    unique_ids = {candidate.id for candidate in unique.values()}
+    pool: list[GuideCandidate] = []
+    bin_used: dict[str, int] = {}
+    if mode in MODE_WINDOWS:
+        for rescue in (False, True):
+            bins: dict[str, list[GuideCandidate]] = {}
+            for candidate in unique.values():
+                context = candidate.targeting_context
+                if isinstance(context, RegulatoryGuideContext) and (context.window_class == "rescue") == rescue:
+                    assert candidate.position_bin_id is not None
+                    bins.setdefault(candidate.position_bin_id, []).append(candidate)
+            groups = sorted(bins.values(), key=lambda group: (_pool_rank_key(group[0]), group[0].position_bin_id))
+            for round_number in range(1, CANDIDATES_PER_POSITION_BIN + 1):
+                for group in groups:
+                    if len(pool) >= CANDIDATES_PER_GENE:
+                        break
+                    if len(group) < round_number:
+                        continue
+                    candidate = group[round_number - 1]
+                    assert candidate.position_bin_id is not None
+                    used = bin_used.get(candidate.position_bin_id, 0)
+                    if used >= CANDIDATES_PER_POSITION_BIN:
+                        continue
+                    bin_used[candidate.position_bin_id] = used + 1
+                    pool.append(replace(candidate, position_bin_rank=used + 1, position_selection_round=round_number))
+    else:
+        pool = list(unique.values())[:CANDIDATES_PER_GENE]
+    pool_by_id = {
+        candidate.id: replace(candidate, shortlist_rank=rank, off_target_status="pending")
+        for rank, candidate in enumerate(pool, start=1)
+    }
+    finalized = tuple(
+        pool_by_id.get(candidate.id)
+        or replace(
+            candidate,
+            shortlist_rank=None,
+            off_target_status="not_shortlisted",
+            pool_exclusion_reason=(
+                "SEQUENCE_FILTER_FAILED"
+                if not candidate.hard_filter_pass
+                else "DUPLICATE_SPACER_IN_GENE"
+                if candidate.id not in unique_ids
+                else "POSITION_BIN_LIMIT"
+                if candidate.position_bin_id is not None
+                and bin_used.get(candidate.position_bin_id, 0) >= CANDIDATES_PER_POSITION_BIN
+                else "CANDIDATE_POOL_LIMIT"
+            ),
+        )
+        for candidate in annotated
     )
-    shortlist = tuple(candidate for candidate in finalized if candidate.shortlist_rank is not None)
+    shortlist = tuple(pool_by_id.values())
     return finalized, shortlist
+
+
+def _pool_rank_key(candidate: GuideCandidate) -> tuple[int, float, float, str, str, str]:
+    context = candidate.targeting_context
+    if isinstance(context, RegulatoryGuideContext):
+        return (
+            {"ideal": 0, "standard": 1, "rescue": 2}[context.window_class],
+            -candidate.local_rank_score,
+            abs(context.relative_to_tss_bp),
+            context.tss_peak_id,
+            candidate.sequence,
+            candidate.id,
+        )
+    # Preserve v2's CDS ranking; only the replacement pool is bounded here.
+    return (candidate.local_rank, 0.0, 0.0, "", candidate.sequence, candidate.id)
 
 
 def sequence_quality(sequence: str) -> tuple[bool, tuple[str, ...], float]:

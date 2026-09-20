@@ -28,6 +28,12 @@ function signedPosition(value: number): string {
       <div><dt>{{ t('task.results.additionalExact') }}</dt><dd>{{ specificity.exact_additional_loci }}</dd></div>
       <div><dt>{{ t('task.results.maximumCfd') }}</dt><dd>{{ cfd(specificity.maximum_off_target_cfd) }}</dd></div>
       <div><dt>{{ t('task.results.cfdRiskSum') }}</dt><dd>{{ cfd(specificity.cfd_risk_sum) }}</dd></div>
+      <div v-if="specificity.maximum_off_target_mit != null">
+        <dt>{{ t('guideEvidence.maximumMit') }}</dt><dd>{{ cfd(specificity.maximum_off_target_mit) }}</dd>
+      </div>
+      <div v-if="specificity.mit_risk_sum != null">
+        <dt>{{ t('guideEvidence.mitRisk') }}</dt><dd>{{ cfd(specificity.mit_risk_sum) }}</dd>
+      </div>
     </dl>
 
     <section class="mismatch-distribution">
@@ -80,6 +86,13 @@ function signedPosition(value: number): string {
               >
                 {{ t('task.results.siteCfd') }}
               </th>
+              <th
+                v-if="specificity.mit_specificity_score != null"
+                scope="col"
+                class="numeric"
+              >
+                {{ t('guideEvidence.siteMit') }}
+              </th>
             </tr>
           </thead>
           <tbody>
@@ -94,6 +107,12 @@ function signedPosition(value: number): string {
               </td>
               <td class="numeric">
                 <code>{{ cfd(site.cfd_site_score) }}</code>
+              </td>
+              <td
+                v-if="specificity.mit_specificity_score != null"
+                class="numeric"
+              >
+                <code>{{ site.mit_site_score == null ? '—' : cfd(site.mit_site_score) }}</code>
               </td>
             </tr>
           </tbody>
@@ -159,15 +178,15 @@ function signedPosition(value: number): string {
 </template>
 
 <style scoped>
-.off-target-detail { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.25rem; min-width: 0; padding: 1rem; border-block-start: 1px solid var(--border-subtle); background: var(--surface-raised); color: var(--text-strong); font-size: 0.75rem; font-variant-numeric: tabular-nums; }
+.off-target-detail { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.25rem; min-width: 0; padding: 1rem; color: var(--text-strong); font-size: 0.75rem; font-variant-numeric: tabular-nums; }
 h4 { margin: 0; font-size: 0.78rem; font-weight: 650; text-wrap: balance; }
 p { margin: 0; text-wrap: pretty; }
 dl { margin: 0; }
 dt { color: var(--text-muted); font-size: 0.7rem; }
 dd { margin: 0; }
 code { font-family: var(--font-mono); font-size: 0.72rem; }
-.evidence-metrics { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.75rem; }
-.evidence-metrics > div { display: grid; align-content: start; gap: 0.4rem; padding: 0.75rem; border: 1px solid var(--border-subtle); border-radius: var(--radius-card); }
+.evidence-metrics { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 0.75rem; }
+.evidence-metrics > div { display: grid; align-content: start; min-width: 0; overflow-wrap: anywhere; gap: 0.4rem; padding: 0.75rem; border: 1px solid var(--border-subtle); border-radius: var(--radius-card); }
 .evidence-metrics dd { font-family: var(--font-mono); font-size: 1rem; }
 .evidence-heading { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0.35rem 1rem; margin-block-end: 0.65rem; }
 .evidence-heading > span { color: var(--text-soft); font-size: 0.7rem; }
@@ -181,7 +200,7 @@ code { font-family: var(--font-mono); font-size: 0.72rem; }
 .evidence-table-scroll:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 table { width: 100%; border-collapse: collapse; text-align: start; }
 th, td { padding: 0.55rem 0.75rem; text-align: start; white-space: nowrap; }
-th { background: var(--surface-canvas); color: var(--text-muted); font-size: 0.7rem; font-weight: 500; }
+th { color: var(--text-muted); font-size: 0.7rem; font-weight: 600; }
 td { border-block-start: 1px solid var(--border-subtle); }
 .numeric { text-align: end; }
 .regulatory-context { display: grid; gap: 0.65rem; padding-block-start: 1rem; border-block-start: 1px solid var(--border-subtle); }
@@ -193,11 +212,14 @@ td { border-block-start: 1px solid var(--border-subtle); }
 .overlap-metadata { display: grid; grid-template-columns: 1fr 1fr 2fr 1fr; gap: 0.65rem 1rem; }
 .overlap-metadata > div { min-width: 0; }
 .overlap-metadata dd { margin-block-start: 0.25rem; }
+@container (max-width: 1000px) {
+  .evidence-metrics { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
 @container (max-width: 700px) {
   .evidence-metrics, .overlap-metadata { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @container (max-width: 400px) {
   .off-target-detail { padding: 0.75rem; }
-  .overlap-metadata { grid-template-columns: minmax(0, 1fr); }
+  .evidence-metrics, .overlap-metadata { grid-template-columns: minmax(0, 1fr); }
 }
 </style>

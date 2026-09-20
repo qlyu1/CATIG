@@ -171,7 +171,7 @@ onMounted(load)
 </template>
 
 <style scoped>
-.task-filters { display: grid; grid-template-columns: minmax(14rem, 1fr) 12rem; gap: 0.65rem; padding: 0.75rem; }
+.task-filters { display: grid; grid-template-columns: minmax(14rem, 1fr) 12rem; gap: var(--gap-controls); padding: 0.75rem; }
 
 @media (max-width: 600px) {
   .task-filters { grid-template-columns: 1fr; }

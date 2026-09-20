@@ -5,7 +5,6 @@ import secrets
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
-import httpx
 import uvicorn
 from fastapi import FastAPI, Request
 
@@ -15,7 +14,6 @@ from app.api.errors import install_exception_handlers
 from app.api.identification import router as identification_router
 from app.api.routes import router as api_router
 from app.db import Database
-from app.genes.uniprot import UniProtClient
 from app.settings import Settings, get_settings
 
 REQUEST_ID_PATTERN = re.compile(r"^[A-Za-z0-9_-]{8,80}$")
@@ -31,16 +29,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             busy_timeout_ms=resolved_settings.sqlite_busy_timeout_ms,
         )
         application.state.database = database
-        client = httpx.AsyncClient(
-            base_url="https://rest.uniprot.org/uniprotkb/", timeout=12,
-            limits=httpx.Limits(max_connections=4, max_keepalive_connections=4),
-            headers={"Accept": "application/json"}, follow_redirects=False,
-        )
-        application.state.uniprot = UniProtClient(client)
         try:
             yield
         finally:
-            await client.aclose()
             await database.close()
 
     app = FastAPI(

@@ -119,18 +119,19 @@ async def test_cleanup_rechecks_tasks_retried_after_candidate_selection(
 
 
 @pytest.mark.asyncio
-async def test_file_cleanup_failure_reports_residual_directory(client, migrated_database_url, tmp_path, monkeypatch):
+async def test_file_cleanup_failure_is_retried_after_record_deletion(
+    client, migrated_database_url, tmp_path, monkeypatch,
+):
     old, _ = await prepare_tasks(client, migrated_database_url, tmp_path)
 
     def fail_removal(path):
         raise PermissionError("synthetic file failure")
 
-    monkeypatch.setattr("app.cli.maintenance.shutil.rmtree", fail_removal)
-    with pytest.raises(RuntimeError, match=r"task record.*files remain") as error:
-        await _prune(
-            Settings(database_url=migrated_database_url, runtime_dir=tmp_path), retention_days=30, dry_run=False
-        )
-    assert str(tmp_path / "tasks" / old) in str(error.value)
+    monkeypatch.setattr("app.tasks.retention.shutil.rmtree", fail_removal)
+    settings = Settings(database_url=migrated_database_url, runtime_dir=tmp_path)
+    report = await _prune(settings, retention_days=30, dry_run=False)
+    assert report.removed == 1 and report.pending_files == 1
+    assert (tmp_path / "task-deletions" / old).is_file()
     assert (tmp_path / "tasks" / old / "result.txt").is_file()
     database = Database(migrated_database_url)
     try:
@@ -138,3 +139,8 @@ async def test_file_cleanup_failure_reports_residual_directory(client, migrated_
             assert await session.scalar(select(DesignTaskRecord).where(DesignTaskRecord.public_id == old)) is None
     finally:
         await database.close()
+    monkeypatch.undo()
+    report = await _prune(settings, retention_days=30, dry_run=False)
+    assert report.removed == 0 and report.pending_files == 0
+    assert not (tmp_path / "tasks" / old).exists()
+    assert not (tmp_path / "task-deletions" / old).exists()

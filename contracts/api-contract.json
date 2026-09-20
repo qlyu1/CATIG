@@ -491,13 +491,13 @@
         "additionalProperties": false,
         "properties": {
           "id": {
-            "default": "vivo-sgrna-v2",
+            "default": "contexttss-crispr-v2",
             "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$",
             "title": "Id",
             "type": "string"
           },
           "version": {
-            "default": "0.6.1",
+            "default": "0.9.0",
             "pattern": "^(0|[1-9]\\d*)\\.(0|[1-9]\\d*)\\.(0|[1-9]\\d*)$",
             "title": "Version",
             "type": "string"
@@ -1084,8 +1084,11 @@
             "type": "string"
           },
           "schema_version": {
-            "const": "1.3",
-            "default": "1.3",
+            "default": "1.4",
+            "enum": [
+              "1.3",
+              "1.4"
+            ],
             "title": "Schema Version",
             "type": "string"
           },
@@ -1097,6 +1100,23 @@
             ],
             "title": "Scientific Status",
             "type": "string"
+          },
+          "selection_rules": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "string"
+                }
+              ]
+            },
+            "title": "Selection Rules",
+            "type": "object"
           },
           "skipped_targets": {
             "default": [],
@@ -1745,10 +1765,37 @@
             "title": "Guides",
             "type": "array"
           },
+          "position_windows": {
+            "additionalProperties": {
+              "maxItems": 2,
+              "minItems": 2,
+              "prefixItems": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "integer"
+                }
+              ],
+              "type": "array"
+            },
+            "title": "Position Windows",
+            "type": "object"
+          },
           "selected_guide_count": {
             "minimum": 0.0,
             "title": "Selected Guide Count",
             "type": "integer"
+          },
+          "selection_audit": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SelectionAuditResult"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "shortlist_count": {
             "minimum": 0.0,
@@ -1833,11 +1880,8 @@
             "title": "Items"
           },
           "phase": {
+            "const": "local",
             "default": "local",
-            "enum": [
-              "local",
-              "protein"
-            ],
             "title": "Phase",
             "type": "string"
           },
@@ -1923,17 +1967,19 @@
             ],
             "title": "Lookup Error Code"
           },
-          "protein_lookup_issue": {
+          "mapped_symbols": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Mapped Symbols",
+            "type": "array"
+          },
+          "mapping_issue": {
             "anyOf": [
               {
                 "enum": [
-                  "unavailable",
-                  "species_mismatch",
-                  "no_gene_names",
-                  "deleted",
-                  "inactive",
-                  "invalid_response",
-                  "request_rejected"
+                  "not_in_reference",
+                  "unsupported_identifier"
                 ],
                 "type": "string"
               },
@@ -1941,7 +1987,14 @@
                 "type": "null"
               }
             ],
-            "title": "Protein Lookup Issue"
+            "title": "Mapping Issue"
+          },
+          "matched_by": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Matched By",
+            "type": "array"
           },
           "status": {
             "enum": [
@@ -2084,7 +2137,7 @@
           "cfd_specificity_score": {
             "anyOf": [
               {
-                "type": "integer"
+                "type": "number"
               },
               {
                 "type": "null"
@@ -2125,6 +2178,17 @@
           "input_id": {
             "title": "Input Id",
             "type": "string"
+          },
+          "mit_specificity_score": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mit Specificity Score"
           },
           "pam": {
             "anyOf": [
@@ -2242,6 +2306,22 @@
             ],
             "title": "Final Rank Score"
           },
+          "final_selection_phase": {
+            "anyOf": [
+              {
+                "enum": [
+                  "DIVERSE_BIN",
+                  "BIN_BACKFILL",
+                  "CDS_STANDARD"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Final Selection Phase"
+          },
           "gc_fraction": {
             "maximum": 1.0,
             "minimum": 0.0,
@@ -2271,6 +2351,72 @@
             "title": "Pam",
             "type": "string"
           },
+          "pool_exclusion_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pool Exclusion Reason"
+          },
+          "position_bin_end_bp": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Position Bin End Bp"
+          },
+          "position_bin_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Position Bin Id"
+          },
+          "position_bin_rank": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Position Bin Rank"
+          },
+          "position_bin_start_bp": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Position Bin Start Bp"
+          },
+          "position_selection_round": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Position Selection Round"
+          },
           "protospacer_end_0based": {
             "title": "Protospacer End 0Based",
             "type": "integer"
@@ -2278,6 +2424,17 @@
           "protospacer_start_0based": {
             "title": "Protospacer Start 0Based",
             "type": "integer"
+          },
+          "qc_passed": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Qc Passed"
           },
           "reason_codes": {
             "items": {
@@ -2340,6 +2497,17 @@
               }
             ]
           },
+          "stage_b_bin_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stage B Bin Id"
+          },
           "strand": {
             "enum": [
               "+",
@@ -2401,7 +2569,7 @@
             "maximum": 100.0,
             "minimum": 0.0,
             "title": "Cfd Specificity Score",
-            "type": "integer"
+            "type": "number"
           },
           "exact_additional_loci": {
             "minimum": 0.0,
@@ -2418,12 +2586,50 @@
             "title": "Maximum Off Target Cfd",
             "type": "number"
           },
+          "maximum_off_target_mit": {
+            "anyOf": [
+              {
+                "maximum": 100.0,
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Maximum Off Target Mit"
+          },
           "mismatch_site_counts": {
             "items": {
               "type": "integer"
             },
             "title": "Mismatch Site Counts",
             "type": "array"
+          },
+          "mit_risk_sum": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mit Risk Sum"
+          },
+          "mit_specificity_score": {
+            "anyOf": [
+              {
+                "maximum": 100.0,
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mit Specificity Score"
           },
           "passed": {
             "title": "Passed",
@@ -2643,8 +2849,11 @@
             "type": "boolean"
           },
           "score_model": {
-            "const": "CFD",
             "default": "CFD",
+            "enum": [
+              "CFD",
+              "CFD + MIT"
+            ],
             "title": "Score Model",
             "type": "string"
           },
@@ -2690,6 +2899,19 @@
             "minimum": 0.0,
             "title": "Mismatches",
             "type": "integer"
+          },
+          "mit_site_score": {
+            "anyOf": [
+              {
+                "maximum": 100.0,
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mit Site Score"
           },
           "position_0based": {
             "title": "Position 0Based",
@@ -3156,6 +3378,30 @@
             "minimum": 0.0,
             "title": "Skipped Genes",
             "type": "integer"
+          },
+          "total_rounds": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Total Rounds"
+          },
+          "total_sequences": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Total Sequences"
           }
         },
         "required": [
@@ -3562,7 +3808,8 @@
             "enum": [
               "max_concurrent_tasks",
               "worker_threads",
-              "task_timeout_seconds"
+              "task_timeout_seconds",
+              "task_cleanup_minute_of_day"
             ],
             "title": "Key",
             "type": "string"
@@ -3624,7 +3871,7 @@
             "additionalProperties": {
               "type": "integer"
             },
-            "maxProperties": 3,
+            "maxProperties": 4,
             "minProperties": 1,
             "title": "Values",
             "type": "object"
@@ -3634,6 +3881,114 @@
           "values"
         ],
         "title": "RuntimeSettingsUpdateRequest",
+        "type": "object"
+      },
+      "SelectionAuditResult": {
+        "additionalProperties": false,
+        "properties": {
+          "bin_backfill_count": {
+            "minimum": 0.0,
+            "title": "Bin Backfill Count",
+            "type": "integer"
+          },
+          "bin_coverage_fraction": {
+            "anyOf": [
+              {
+                "maximum": 1.0,
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bin Coverage Fraction"
+          },
+          "bin_rank_2_used_count": {
+            "minimum": 0.0,
+            "title": "Bin Rank 2 Used Count",
+            "type": "integer"
+          },
+          "candidate_pool_count": {
+            "minimum": 0.0,
+            "title": "Candidate Pool Count",
+            "type": "integer"
+          },
+          "cds_selected_count": {
+            "minimum": 0.0,
+            "title": "Cds Selected Count",
+            "type": "integer"
+          },
+          "diverse_bin_count": {
+            "minimum": 0.0,
+            "title": "Diverse Bin Count",
+            "type": "integer"
+          },
+          "exclusion_counts": {
+            "items": {
+              "maxItems": 2,
+              "minItems": 2,
+              "prefixItems": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ],
+              "type": "array"
+            },
+            "title": "Exclusion Counts",
+            "type": "array"
+          },
+          "qc_passing_bin_count": {
+            "minimum": 0.0,
+            "title": "Qc Passing Bin Count",
+            "type": "integer"
+          },
+          "qc_passing_candidate_count": {
+            "minimum": 0.0,
+            "title": "Qc Passing Candidate Count",
+            "type": "integer"
+          },
+          "selected_bin_ids": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Selected Bin Ids",
+            "type": "array"
+          },
+          "selected_unique_bin_count": {
+            "minimum": 0.0,
+            "title": "Selected Unique Bin Count",
+            "type": "integer"
+          },
+          "selection_strategy": {
+            "title": "Selection Strategy",
+            "type": "string"
+          },
+          "unfilled_quota": {
+            "minimum": 0.0,
+            "title": "Unfilled Quota",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "selection_strategy",
+          "candidate_pool_count",
+          "qc_passing_candidate_count",
+          "qc_passing_bin_count",
+          "selected_unique_bin_count",
+          "selected_bin_ids",
+          "bin_coverage_fraction",
+          "bin_rank_2_used_count",
+          "diverse_bin_count",
+          "bin_backfill_count",
+          "cds_selected_count",
+          "unfilled_quota",
+          "exclusion_counts"
+        ],
+        "title": "SelectionAuditResult",
         "type": "object"
       },
       "SkippedTarget": {
@@ -4220,7 +4575,7 @@
     }
   },
   "info": {
-    "title": "Vivo-sgRNA",
+    "title": "ContextTSS-CRISPR",
     "version": "0.1.0"
   },
   "openapi": "3.1.0",
@@ -5246,6 +5601,55 @@
       }
     },
     "/api/v1/design-tasks/{task_id}": {
+      "delete": {
+        "operationId": "delete_design_task_api_v1_design_tasks__task_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "task_id",
+            "required": true,
+            "schema": {
+              "title": "Task Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Delete Design Task",
+        "tags": [
+          "Design Tasks"
+        ]
+      },
       "get": {
         "operationId": "read_design_task_api_v1_design_tasks__task_id__get",
         "parameters": [

@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "vivo-sgrna-backend"
 version = "0.1.0"
-description = "FastAPI and design worker for Vivo-sgRNA v2"
+description = "FastAPI and design worker for ContextTSS-CRISPR v2"
 requires-python = ">=3.11"
 dependencies = [
   "aiosqlite>=0.20,<1",

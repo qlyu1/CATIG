@@ -1,5 +1,5 @@
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
-import { NButton, NInput, NInputNumber, NModal, NRadioGroup, NUpload, NUploadDragger } from 'naive-ui'
+import { NButton, NDataTable, NInput, NInputNumber, NModal, NRadioGroup, NUpload, NUploadDragger } from 'naive-ui'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createI18n } from 'vue-i18n'
 
@@ -88,6 +88,17 @@ describe.each(['zh-CN', 'en-US'] as const)('Design steps in %s', locale => {
     })
     return { wrapper, t: i18n.global.t }
   }
+
+  it('links to privacy next to the optional email without leaving the current form', () => {
+    const { wrapper, t } = mountReview(reviewSpecification())
+    const note = wrapper.get('.review-notification__privacy')
+    expect(note.text()).toContain(t('publicPages.notificationPrivacy'))
+    const link = note.get('a')
+    expect(link.text()).toBe(t('publicPages.navigation.privacy'))
+    expect(link.attributes('href')).toBe('/privacy')
+    expect(link.attributes('target')).toBe('_blank')
+    expect(link.attributes('rel')).toBe('noopener noreferrer')
+  })
 
   it.each([undefined, []])('describes the default sample scope without a zero-sample or zero-warning message', matchedIds => {
     const specification = reviewSpecification()
@@ -268,6 +279,38 @@ describe.each(['zh-CN', 'en-US'] as const)('Design steps in %s', locale => {
     expect(wrapper.get('.review-summary').findAll('dd').map(item => item.text())).toEqual(['Review task', '1', '6'])
   })
 
+  it('groups skipped genes with the target list without duplicate warnings or single-page controls', () => {
+    const specification = reviewSpecification()
+    specification.skipped_targets = [{ gene_id: 'skipped_gene', gene_symbol: 'SKIPPED', issue_code: 'NO_ACTIVE_TSS' }]
+    specification.acknowledged_warnings = ['TARGETS_SKIPPED', 'GENERIC_TSS_FALLBACK']
+    const { wrapper, t } = mountReview(specification)
+    const skipped = wrapper.getComponent(SkippedTargetsNotice)
+    expect(skipped.element.closest('.review-targets')).not.toBeNull()
+    expect(skipped.text()).toContain('SKIPPED')
+    expect(skipped.text()).toContain(t('design.strategy.findings.NO_ACTIVE_TSS.title'))
+    expect(skipped.getComponent(NDataTable).props('pagination')).toBe(false)
+    expect(wrapper.get('.review-limitations').text()).not.toContain(t('design.strategy.findings.TARGETS_SKIPPED.title'))
+    expect(wrapper.get('.review-limitations').text()).toContain(t('design.review.limitationsConfirmed', { count: 1 }))
+    expect(wrapper.get('.review-limitations').text()).toContain(t('design.strategy.findings.GENERIC_TSS_FALLBACK.title'))
+    expect(specification.acknowledged_warnings).toEqual(['TARGETS_SKIPPED', 'GENERIC_TSS_FALLBACK'])
+  })
+
+  it.each([0, 1, 10, 11, 1000])('keeps skipped lists bounded with %i genes', count => {
+    const specification = reviewSpecification()
+    specification.skipped_targets = Array.from({ length: count }, (_, index) => ({
+      gene_id: `skipped_${index}`, gene_symbol: `SKIPPED_${index}`, issue_code: 'NO_ACTIVE_TSS',
+    }))
+    specification.acknowledged_warnings = count ? ['TARGETS_SKIPPED'] : []
+    const { wrapper } = mountReview(specification)
+    expect(wrapper.find('.review-limitations').exists()).toBe(false)
+    expect(wrapper.find('.skipped-targets').exists()).toBe(count > 0)
+    if (count) {
+      const table = wrapper.getComponent(SkippedTargetsNotice).getComponent(NDataTable)
+      expect(table.props('pagination')).toEqual(count > 10 ? { pageSize: 10 } : false)
+      expect(table.findAll('tbody tr')).toHaveLength(Math.min(count, 10))
+    }
+  })
+
   function mountTargets(resolution: GeneResolveResponse | null = null, ready = false) {
     const i18n = translations()
     const wrapper = mount(TargetsStep, {
@@ -285,12 +328,24 @@ describe.each(['zh-CN', 'en-US'] as const)('Design steps in %s', locale => {
     const description = t('design.targets.description')
     expect(wrapper.get('.step-header p').text()).toBe(description)
     expect(wrapper.text().split(description)).toHaveLength(2)
-    for (const example of ['MYH7', 'ENSG00000092054', 'P12883']) {
+    for (const example of ['Ensembl', 'UniProt', 'RefSeq', 'NCBI Gene', 'HGNC', 'MGI']) {
       expect(description).toContain(example)
     }
     expect(wrapper.find('.n-alert').exists()).toBe(false)
+    expect(wrapper.get('.target-entry-editor .target-scope-hint').text()).toBe(t('design.targets.scopeHint'))
     await wrapper.setProps({ errorCode: 'LOOKUP_TIMEOUT' })
     expect(wrapper.get('.error-alert').text()).toContain(t('design.targets.errors.LOOKUP_TIMEOUT'))
+  })
+
+  it('shows the mitochondrial exclusion reason in the review skip list', () => {
+    const specification = reviewSpecification()
+    specification.skipped_targets = [{
+      gene_id: 'ENSG_MITO', gene_symbol: 'MT-ATP8', issue_code: 'MITOCHONDRIAL_TARGET_UNSUPPORTED',
+    }]
+    const { wrapper, t } = mountReview(specification)
+    expect(wrapper.getComponent(SkippedTargetsNotice).text())
+      .toContain(t('design.strategy.findings.MITOCHONDRIAL_TARGET_UNSUPPORTED.title'))
+    expect(wrapper.text()).not.toContain('design.strategy.findings.MITOCHONDRIAL_TARGET_UNSUPPORTED')
   })
 
   it('loads gene examples below the editor without submitting and disables the action while busy', async () => {
@@ -321,6 +376,21 @@ describe.each(['zh-CN', 'en-US'] as const)('Design steps in %s', locale => {
     })
     expect(wrapper.find('.example-picker').exists()).toBe(false)
     expect(wrapper.text()).not.toContain(i18n.global.t('design.examples.title'))
+  })
+
+  it('displays the server default algorithm profile instead of a fixed ID or first entry', async () => {
+    const profile = { ...designCapabilities.algorithm_profiles[0]!, id: 'contexttss-crispr-v2', version: '0.9.0', is_default: true }
+    const wrapper = mount(ExperimentStep, {
+      props: {
+        model: { projectName: 'Project', species: 'human', assembly: 'hg38', mode: 'CRISPRi', guidesPerGene: 6 },
+        capabilities: { ...designCapabilities, algorithm_profiles: [{ ...profile, id: 'other-profile', is_default: false }, profile] },
+        ready: true,
+      },
+      global: { plugins: [translations()] },
+    })
+    await wrapper.get('.n-collapse-item__header-main').trigger('click')
+    await flushPromises()
+    expect(wrapper.get('.profile-readout code').text()).toBe('contexttss-crispr-v2 · 0.9.0')
   })
 
   it('keeps identification beside the editor and only navigation in the footer', async () => {
@@ -453,14 +523,14 @@ describe.each(['zh-CN', 'en-US'] as const)('Design steps in %s', locale => {
     expect(wrapper.emitted('resolve')).toBeUndefined()
   })
 
-  it.each(['unavailable', 'species_mismatch', 'no_gene_names'] as const)('shows the protein lookup issue %s beside its input', issue => {
+  it.each(['not_in_reference', 'unsupported_identifier'] as const)('shows the mapping issue %s beside its input', issue => {
     const { wrapper, t } = mountTargets({ resolver: 'gencode_local', limitation_codes: ['EXACT_IDENTIFIER_ONLY'], results: [
-      { input_value: 'P12883', status: issue === 'unavailable' ? 'error' : 'not_found', candidates: [], protein_lookup_issue: issue },
+      { input_value: 'P12883', status: 'not_found', candidates: [], mapping_issue: issue, mapped_symbols: ['MYH7'] },
     ] })
     expect(wrapper.get('.target-resolution-table').text()).toContain('P12883')
-    expect(wrapper.get('.resolution-status__trigger').attributes('aria-label')).toContain(t(`design.targets.proteinIssues.${issue}`))
-    expect(wrapper.get('.target-resolution-table').text()).not.toContain(t(`design.targets.proteinIssues.${issue}`))
-    if (issue === 'unavailable') expect(wrapper.get('.resolution-status').text()).toContain(t('design.targets.lookupFailed'))
+    expect(wrapper.get('.resolution-status__trigger').attributes('aria-label')).toContain(t(`design.targets.mappingIssues.${issue}`))
+    expect(wrapper.get('.target-resolution-table').text()).not.toContain(t(`design.targets.mappingIssues.${issue}`))
+    expect(wrapper.get('.target-resolution-table').text()).toContain('MYH7')
   })
 
   it('shows failed local lookups beside the input and keeps submission gated', () => {
@@ -476,12 +546,10 @@ describe.each(['zh-CN', 'en-US'] as const)('Design steps in %s', locale => {
     expect(next.props('disabled')).toBe(true)
   })
 
-  it('shows local progress and the protein lookup phase only while resolving', async () => {
+  it('shows local progress only while resolving', async () => {
     const { wrapper, t } = mountTargets()
     await wrapper.setProps({ busyAction: 'resolving', resolutionProgress: { phase: 'local', completed: 500, total: 1000 } })
     expect(wrapper.get('[role="status"]').text()).toContain(t('design.targets.progress.local', { completed: 500, total: 1000 }))
-    await wrapper.setProps({ resolutionProgress: { phase: 'protein', completed: 0, total: 50 } })
-    expect(wrapper.get('[role="status"]').text()).toContain(t('design.targets.progress.protein', { completed: 0, total: 50 }))
     await wrapper.setProps({ busyAction: null, resolutionProgress: null })
     expect(wrapper.find('[role="status"]').exists()).toBe(false)
   })

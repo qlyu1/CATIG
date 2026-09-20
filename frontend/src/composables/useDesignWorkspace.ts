@@ -20,7 +20,7 @@ import type {
   StrategyDraft,
 } from '@/types/design'
 import { createUuid } from '@/utils/ids'
-import { isProteinQueryFailure, isUnfinishedGene } from '@/utils/geneResolution'
+import { isLookupFailure, isUnfinishedGene } from '@/utils/geneResolution'
 
 const DESIGN_STEPS: readonly DesignStep[] = ['experiment', 'targets', 'strategy', 'review']
 
@@ -358,7 +358,7 @@ export function useDesignWorkspace() {
     cancelResolution()
     if (draft.resolution) draft.resolution = {
       ...draft.resolution, complete: false,
-      results: draft.resolution.results.map(row => ({ ...row, status: 'error', candidates: [], protein_lookup_issue: null, lookup_error_code: 'ORGANISM_CHANGED' })),
+      results: draft.resolution.results.map(row => ({ ...row, status: 'error', candidates: [], mapped_symbols: [], matched_by: [], mapping_issue: null, lookup_error_code: 'ORGANISM_CHANGED' })),
     }
     invalidatePreflight()
   }
@@ -373,7 +373,7 @@ export function useDesignWorkspace() {
     resolutionController = null
     if (liveResolution.value) {
       draft.resolution = markRaw({ ...liveResolution.value, complete: false, results: liveResolution.value.results.map(row =>
-        row.status === 'pending' || row.status === 'protein'
+        row.status === 'pending'
           ? { ...row, status: 'error' as const, lookup_error_code: 'IDENTIFICATION_CANCELLED' } : row,
       ) })
       liveResolution.value = null
@@ -396,7 +396,7 @@ export function useDesignWorkspace() {
     const previous = toRaw(draft.resolution)?.results ?? []
     const previousByInput = new Map(previous.map(row => [row.input_value.toLowerCase(), row]))
     const values: GeneInput[] = mode !== 'input'
-      ? previous.filter(mode === 'retry' ? isProteinQueryFailure : isUnfinishedGene).map(row => ({ value: row.input_value, source: row.source ?? 'manual', source_row: row.source_row ?? null }))
+      ? previous.filter(mode === 'retry' ? isLookupFailure : isUnfinishedGene).map(row => ({ value: row.input_value, source: row.source ?? 'manual', source_row: row.source_row ?? null }))
       : normalizedTargetInputs.value.filter(value => {
         const row = previousByInput.get(value.toLowerCase())
         return !row || isUnfinishedGene(row)
@@ -552,7 +552,7 @@ export function useDesignWorkspace() {
         nuclease: 'SpCas9',
         pam: 'NGG',
         guides_per_gene: draft.experiment.guidesPerGene,
-        algorithm_profile: { id: 'vivo-sgrna-v2', version: profile.version },
+        algorithm_profile: { id: profile.id, version: profile.version },
       },
       targets: resolvedTargets.value,
       strategy:

@@ -22,9 +22,7 @@ useAppPreferences()
   flex-direction: column;
   min-height: 100vh;
   min-height: 100dvh;
-  background:
-    radial-gradient(circle at 12% 4%, color-mix(in srgb, var(--accent-soft) 58%, transparent), transparent 34rem),
-    var(--surface-canvas);
+  background: var(--surface-canvas);
 }
 
 .site-main {

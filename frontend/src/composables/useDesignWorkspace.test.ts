@@ -49,7 +49,7 @@ describe('Design workspace initialization and examples', () => {
     w.loadExampleGenes()
 
     expect(w.draft.targetText).toBe(EXAMPLE_GENES[species].join('\n'))
-    expect(w.normalizedTargetInputs.value).toHaveLength(4)
+    expect(w.normalizedTargetInputs.value).toHaveLength(5)
     expect(JSON.stringify(w.draft.experiment)).toBe(experiment)
     expect(JSON.stringify(w.draft.strategy)).toBe(strategy)
     expect(w.currentStep.value).toBe(step)
@@ -60,15 +60,20 @@ describe('Design workspace initialization and examples', () => {
   it('uses the newly selected organism for subsequent example loads', async () => {
     const w = await setup()
     w.loadExampleGenes()
-    expect(w.draft.targetText).toContain('TP53')
+    expect(w.draft.targetText.split('\n')).toEqual([
+      'TP53', 'P12883', 'ENSG00000012048', 'HGNC:3236', 'NM_001101',
+    ])
     w.updateExperiment({ species: 'mouse' })
     w.loadExampleGenes()
-    expect(w.draft.targetText).toContain('Trp53')
-    expect(w.draft.targetText).not.toContain('TP53')
+    expect(w.draft.targetText.split('\n')).toEqual([
+      'Trp53', 'Q91Z83', 'ENSMUSG00000017146', 'MGI:95294', 'NM_007393',
+    ])
     expect(mocks.resolve).not.toHaveBeenCalled()
   })
 
   it('merges protein and gene inputs that resolve to the same gene before preflight', async () => {
+    const profile = { ...designCapabilities.algorithm_profiles[0]!, id: 'contexttss-crispr-test-profile' }
+    mocks.capabilities.mockResolvedValue({ ...designCapabilities, algorithm_profiles: [profile] })
     const w = await setup()
     w.updateTargetText('P12883\nMYH7')
     const candidate = { gene_id: 'ENSG00000092054', gene_symbol: 'MYH7', species: 'human', tax_id: 9606, source: 'manual' }
@@ -83,6 +88,7 @@ describe('Design workspace initialization and examples', () => {
     mocks.preflight.mockResolvedValue({ required_warning_codes: [], blocker_count: 0 })
     await w.runPreflight()
     expect(mocks.preflight.mock.calls[0]?.[0].targets).toHaveLength(1)
+    expect(mocks.preflight.mock.calls[0]?.[0].experiment.algorithm_profile).toEqual({ id: profile.id, version: profile.version })
   })
 
   it('continues with eligible genes, keeps skipped input visible, and requires acknowledgement', async () => {
@@ -125,7 +131,7 @@ describe('Design workspace initialization and examples', () => {
     expect(w.specification.value).toBeNull()
   })
 
-  it('cancels protein resolution when the input changes and ignores late responses', async () => {
+  it('cancels identification when the input changes and ignores late responses', async () => {
     const w = await setup()
     w.updateTargetText('P12883')
     let finish!: (value: unknown) => void
@@ -137,7 +143,7 @@ describe('Design workspace initialization and examples', () => {
     expect(w.resolutionProgress.value).toEqual({ phase: 'local', completed: 0, total: 1 })
     w.updateTargetText('TP53')
     expect(signal.aborted).toBe(true)
-    reportProgress({ phase: 'protein', completed: 0, total: 1 })
+    reportProgress({ phase: 'local', completed: 0, total: 1 })
     expect(w.resolutionProgress.value).toBeNull()
     finish({ results: [] })
     await pending
@@ -157,7 +163,7 @@ describe('Design workspace initialization and examples', () => {
     expect(mocks.resolve.mock.calls[0]![4]).toBe(file)
     update({ resolver: 'gencode_local', complete: false, results: [
       { input_value: 'MYH7', status: 'resolved', candidates: [{ gene_id: 'ENSG00000092054', gene_symbol: 'MYH7' }], source: 'upload', source_row: 2 },
-      { input_value: 'P12883', status: 'protein', candidates: [], source: 'upload', source_row: 3 },
+      { input_value: 'P12883', status: 'pending', candidates: [], source: 'upload', source_row: 3 },
     ] })
     expect(w.resolution.value?.results).toHaveLength(2)
     expect(w.draft.resolution).toBeNull()
@@ -176,7 +182,7 @@ describe('Design workspace initialization and examples', () => {
     const w = await setup()
     mocks.resolve.mockResolvedValueOnce({ resolver: 'gencode_local', complete: true, results: [
       { input_value: 'MYH7', status: 'resolved', candidates: [{ gene_id: 'ENSG00000092054', gene_symbol: 'MYH7' }], source: 'upload', source_row: 2 },
-      { input_value: 'P12883', status: 'error', protein_lookup_issue: 'unavailable', candidates: [], source: 'upload', source_row: 3 },
+      { input_value: 'P12883', status: 'error', lookup_error_code: 'GENE_REFERENCE_INVALID', candidates: [], source: 'upload', source_row: 3 },
     ] })
     await w.uploadTargets(new File(['x'], 'genes.txt'))
     w.updateTargetText('NEW_GENE')
@@ -215,14 +221,14 @@ describe('Design workspace initialization and examples', () => {
     expect(w.normalizedTargetInputs.value).toEqual([])
   })
 
-  it('resumes only unfinished rows and retries only transient protein failures', async () => {
+  it('resumes unfinished rows and retries errors without retrying unidentified inputs', async () => {
     const w = await setup()
     const gene = { gene_id: 'ENSG00000092054', gene_symbol: 'MYH7' }
     const results = [
       { input_value: 'MYH7', status: 'resolved', candidates: [gene] },
       { input_value: 'P12883', status: 'error', candidates: [], lookup_error_code: 'IDENTIFICATION_INCOMPLETE' },
-      { input_value: 'P04637', status: 'error', candidates: [], protein_lookup_issue: 'unavailable' },
-      { input_value: 'H2afy2', status: 'not_found', candidates: [], protein_lookup_issue: 'deleted' },
+      { input_value: 'P04637', status: 'error', candidates: [], lookup_error_code: 'GENE_REFERENCE_INVALID' },
+      { input_value: 'H2afy2', status: 'not_found', candidates: [], mapping_issue: 'not_in_reference' },
       { input_value: 'BAD', status: 'invalid', candidates: [] },
       { input_value: 'REFERENCE', status: 'error', candidates: [], lookup_error_code: 'GENE_REFERENCE_INVALID' },
     ]
@@ -239,7 +245,7 @@ describe('Design workspace initialization and examples', () => {
     expect(w.targetsReady.value).toBe(false)
     mocks.resolve.mockResolvedValueOnce({ resolver: 'gencode_local', complete: true, results: [results[2]] })
     await w.retryTargets()
-    expect(mocks.resolve.mock.calls[2]![0].items.map((item: { value: string }) => item.value)).toEqual(['P04637'])
+    expect(mocks.resolve.mock.calls[2]![0].items.map((item: { value: string }) => item.value)).toEqual(['P04637', 'REFERENCE'])
     expect(w.draft.resolution?.results).toHaveLength(6)
     w.updateTargetText('')
     expect(w.targetsReady.value).toBe(true)

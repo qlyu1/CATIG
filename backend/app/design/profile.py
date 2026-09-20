@@ -2,24 +2,29 @@
 
 from dataclasses import dataclass
 
-PROFILE_ID = "vivo-sgrna-v2"
-PROFILE_VERSION = "0.6.1"
-PROFILE_OUTPUT_SCHEMA_VERSION = "1.3"
+PROFILE_ID = "contexttss-crispr-v2"
+PROFILE_VERSION = "0.9.0"
+PROFILE_OUTPUT_SCHEMA_VERSION = "1.4"
 PROFILE_STATUS = "approved"
 CRISPRITZ_VERSION = "2.6.6"
-CFD_MODEL = "CFD"
 MAX_MISMATCHES = 3
 
 # Component identifiers are deliberately plain strings.  They are stable
 # provenance values, not import paths or user-editable plugin names.
 NUCLEASE_PROFILE_ID = "spcas9-ngg-v1"
-CANDIDATE_GENERATOR_ID = "spcas9-ngg-candidate-generator-v1"
+CANDIDATE_GENERATOR_ID = "spcas9-ngg-position-bin-pool-v1"
 ACTIVITY_MODEL_CRISPRI = "crispri-tss-position-proxy-v1"
 ACTIVITY_MODEL_CRISPRA = "crispra-tss-position-proxy-v1"
 ACTIVITY_MODEL_KO = "ko-cds-function-proxy-v1"
 OFF_TARGET_ENGINE_ID = "crispritz-2.6.6-seed-v1"
-SPECIFICITY_MODEL_ID = "cfd-v1"
-SELECTION_POLICY_ID = "balanced-library-selection-v2"
+SPECIFICITY_MODEL_ID = "cfd-mit-v1"
+SELECTION_POLICY_ID = "global_bin_aware_two_phase_v1"
+POSITION_BIN_WIDTH_BP = 20
+CANDIDATES_PER_POSITION_BIN = 2
+CANDIDATES_PER_GENE = 40
+MINIMUM_CFD_SCORE = 50.0
+MINIMUM_MIT_SCORE = 50.0
+MINIMUM_CUT_SPACING_BP = 20
 
 
 @dataclass(frozen=True)
@@ -29,9 +34,9 @@ class FrozenAlgorithmProfile:
     status: str = PROFILE_STATUS
     output_schema_version: str = PROFILE_OUTPUT_SCHEMA_VERSION
     crispritz_version: str = CRISPRITZ_VERSION
-    cfd_model: str = CFD_MODEL
+    specificity_models: tuple[str, ...] = ("CFD", "MIT")
     maximum_mismatches: int = MAX_MISMATCHES
-    tss_selection_policy: str = "fantom-independent-generic-fallback-v3"
+    tss_selection_policy: str = "fantom-annotation-missing-fallback-v4"
     nuclease_profile_id: str = NUCLEASE_PROFILE_ID
     candidate_generator_id: str = CANDIDATE_GENERATOR_ID
     off_target_engine_id: str = OFF_TARGET_ENGINE_ID
@@ -43,6 +48,19 @@ class FrozenAlgorithmProfile:
         ("CRISPRa", ACTIVITY_MODEL_CRISPRA),
         ("CRISPR-KO", ACTIVITY_MODEL_KO),
     )
+
+    def selection_rules(self) -> dict[str, int | float | str]:
+        return {
+            "target_scope": "nuclear-genome-only-v1",
+            "position_bin_width_bp": POSITION_BIN_WIDTH_BP,
+            "candidates_per_position_bin": CANDIDATES_PER_POSITION_BIN,
+            "candidates_per_gene": CANDIDATES_PER_GENE,
+            "minimum_cfd_score": MINIMUM_CFD_SCORE,
+            "minimum_mit_score": MINIMUM_MIT_SCORE,
+            "minimum_cut_spacing_bp": MINIMUM_CUT_SPACING_BP,
+            "exact_site_count": 1,
+            "selection_strategy": self.selection_policy_id,
+        }
 
     def component_map_for(self, mode: str) -> dict[str, str]:
         if mode not in self.supported_modes:

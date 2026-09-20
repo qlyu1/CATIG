@@ -15,6 +15,9 @@
   --radius-control: 8px;
   --radius-card: 12px;
   --radius-panel: 18px;
+  --font-size-caption: 0.75rem;
+  --font-size-dense: 0.8125rem;
+  --gap-controls: 0.75rem;
   --font-size-page-title: clamp(1.65rem, 2.3vw, 2.25rem);
   --font-size-section-title: clamp(1.8rem, 2.8vw, 2.5rem);
   --font-size-hero-title: clamp(2.4rem, 4.1vw, 3.8rem);

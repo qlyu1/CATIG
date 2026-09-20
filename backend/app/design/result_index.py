@@ -9,6 +9,7 @@ from collections.abc import Iterator
 from contextlib import closing
 from pathlib import Path
 
+from app.design.gene_catalog import MITOCHONDRIAL_TARGET_UNSUPPORTED
 from app.design.models import DesignSpecification
 from app.design.results import (
     DesignResultDocument,
@@ -31,8 +32,10 @@ SUMMARY_FIELDS = [
     "spacer_20nt",
     "pam",
     "cfd_specificity_score",
+    "mit_specificity_score",
     "evidence_source",
     "reason",
+    "reason_description",
     "fallback_reason",
 ]
 DETAIL_FIELDS = [
@@ -58,6 +61,18 @@ DETAIL_FIELDS = [
     "final_rank_score",
     "specificity_status",
     "cfd_specificity_score",
+    "mit_specificity_score",
+    "mit_risk_sum",
+    "maximum_off_target_mit",
+    "candidate_pool_rank",
+    "position_bin_id",
+    "position_bin_start_bp",
+    "position_bin_end_bp",
+    "position_bin_rank",
+    "position_selection_round",
+    "qc_passed",
+    "stage_b_bin_id",
+    "final_selection_phase",
     "cfd_risk_sum",
     "maximum_off_target_cfd",
     "exact_additional_loci",
@@ -94,7 +109,7 @@ def connect_index(path: Path) -> sqlite3.Connection:
 
 
 def write_result_index(path: Path, specification: DesignSpecification, result: DesignResultDocument) -> None:
-    """Called in the unpublished output directory. Only selected/backup guides enter the UI index."""
+    """Index each gene's bounded Stage A pool, including QC failures for the drawer."""
     inputs = {target.gene_id: target.input_value for target in specification.targets}
     genes = {gene.gene_id: gene for gene in result.genes}
     overview = ResultOverview(
@@ -131,7 +146,11 @@ def write_result_index(path: Path, specification: DesignSpecification, result: D
         for ordinal, target in enumerate(specification.targets):
             gene = genes[target.gene_id]
             guides = sorted(
-                (guide for guide in gene.guides if guide.decision in {"selected", "backup"}),
+                (
+                    guide
+                    for guide in gene.guides
+                    if guide.shortlist_rank is not None or guide.decision in {"selected", "backup"}
+                ),
                 key=lambda guide: (
                     guide.decision != "selected",
                     guide.selection_rank or guide.backup_rank or 0,
@@ -162,6 +181,7 @@ def write_result_index(path: Path, specification: DesignSpecification, result: D
                 spacer_20nt=first.sequence if first else None,
                 pam=first.pam if first else None,
                 cfd_specificity_score=first.specificity.cfd_specificity_score if first and first.specificity else None,
+                mit_specificity_score=first.specificity.mit_specificity_score if first and first.specificity else None,
                 source=source,
                 reason=gene.failure_code,
                 fallback_reason=fallback_reason,
@@ -272,9 +292,13 @@ def _export_rows(connection: sqlite3.Connection, *, kind: str, include_backups: 
             row["library_id"] = task_id
             row["target_gene"] = row.pop("gene_id")
             row["evidence_source"] = row.pop("source")
+            row["reason_description"] = (
+                "线粒体基因组靶点不在当前系统支持范围内"
+                if row.get("reason") == MITOCHONDRIAL_TARGET_UNSUPPORTED else ""
+            )
             yield row
     else:
-        clause = "" if include_backups else " WHERE decision='selected'"
+        clause = " WHERE decision IN ('selected', 'backup')" if include_backups else " WHERE decision='selected'"
         for record in connection.execute("SELECT data FROM guides" + clause + " ORDER BY ordinal"):
             yield json.loads(record[0])
 
@@ -293,6 +317,15 @@ def _guide_row(
         decision=guide.decision,
         selection_rank=guide.selection_rank,
         backup_rank=guide.backup_rank,
+        candidate_pool_rank=guide.shortlist_rank,
+        position_bin_id=guide.position_bin_id,
+        position_bin_start_bp=guide.position_bin_start_bp,
+        position_bin_end_bp=guide.position_bin_end_bp,
+        position_bin_rank=guide.position_bin_rank,
+        position_selection_round=guide.position_selection_round,
+        qc_passed=guide.qc_passed,
+        stage_b_bin_id=guide.stage_b_bin_id,
+        final_selection_phase=guide.final_selection_phase,
         spacer_20nt=guide.sequence,
         pam=guide.pam,
         assembly=overview.assembly,
@@ -318,7 +351,15 @@ def _guide_row(
         reference_release_id=overview.reference_release_id,
     )
     if guide.specificity:
-        for key in ("cfd_specificity_score", "cfd_risk_sum", "maximum_off_target_cfd", "exact_additional_loci"):
+        for key in (
+            "cfd_specificity_score",
+            "cfd_risk_sum",
+            "maximum_off_target_cfd",
+            "exact_additional_loci",
+            "mit_specificity_score",
+            "mit_risk_sum",
+            "maximum_off_target_mit",
+        ):
             row[key] = getattr(guide.specificity, key)
         row["mismatch_site_counts"] = ";".join(
             f"{index}:{count}" for index, count in enumerate(guide.specificity.mismatch_site_counts)

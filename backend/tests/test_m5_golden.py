@@ -103,6 +103,7 @@ def test_golden_profiles_cover_supported_species_modes(
                 mismatch_site_counts=(1, 0, 0, 0),
                 cfd_risk_sum=0.0,
                 cfd_specificity_score=100,
+                mit_specificity_score=100,
                 maximum_off_target_cfd=0.0,
                 top_off_targets=(),
                 passed=True,
@@ -116,7 +117,7 @@ def test_golden_profiles_cover_supported_species_modes(
     run = run_design_pipeline(
         specification,
         task_id=f"tsk_{case['id']}",
-        reference_release_id="vivo-sgrna-reference-2026.09",
+        reference_release_id="contexttss-crispr-reference-2026.09",
         resources=_pipeline_resources(registry, tmp_path / "unused"),
         output_directory=tmp_path / str(case["id"]),
     )

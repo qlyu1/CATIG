@@ -61,7 +61,7 @@ class AdminTaskDetailResponse(AdminApiModel):
 
 
 class RuntimeSetting(AdminApiModel):
-    key: Literal["max_concurrent_tasks", "worker_threads", "task_timeout_seconds"]
+    key: Literal["max_concurrent_tasks", "worker_threads", "task_timeout_seconds", "task_cleanup_minute_of_day"]
     configured: int
     effective: int
     source: Literal["database", "environment_or_default"]
@@ -75,7 +75,7 @@ class RuntimeSettingsResponse(AdminApiModel):
 
 
 class RuntimeSettingsUpdateRequest(AdminApiModel):
-    values: dict[str, int] = Field(min_length=1, max_length=3)
+    values: dict[str, int] = Field(min_length=1, max_length=4)
 
 
 class AdminResourceSummary(AdminApiModel):

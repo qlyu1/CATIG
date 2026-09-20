@@ -3,6 +3,7 @@ import { defineComponent, reactive } from 'vue'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { useResultBrowser } from './useResultBrowser'
 import type { GeneResultRow } from '@/services/tasks'
+import { evidenceGene } from '@/test/guideEvidence'
 const api = vi.hoisted(() => ({ getResultGenes: vi.fn(), getResultGene: vi.fn(), exportResultCsv: vi.fn() }))
 vi.mock('@/services/tasks', () => api)
 enableAutoUnmount(afterEach)
@@ -76,6 +77,23 @@ it('cancels gene details on close and skips detail queries for excluded genes', 
   expect(browser.detail.value).toBeNull()
   await browser.openGene({ ...row, status: 'skipped' })
   expect(api.getResultGene).toHaveBeenCalledTimes(1)
+  expect(browser.activeGene.value).toBeNull()
+  expect(browser.emptyGene.value?.gene_id).toBe(row.gene_id)
+})
+it('does not replace a newer skipped-gene notice with a late empty result', async () => {
+  const { browser, identity } = setup()
+  const pending = deferred<unknown>()
+  api.getResultGene.mockReturnValueOnce(pending.promise)
+  const request = browser.openGene(row)
+  await browser.openGene({ ...row, gene_id: 'GENE_B', status: 'skipped', reason: 'NO_ACTIVE_TSS' })
+  pending.resolve({ ...evidenceGene(0), failure_code: 'NO_CODING_CDS' })
+  await request
+  expect(browser.emptyGene.value?.gene_id).toBe('GENE_B')
+  expect(browser.emptyGene.value?.reason).toBe('NO_ACTIVE_TSS')
+  expect(browser.activeGene.value).toBeNull()
+  identity.taskId = 'tsk_b'
+  await flushPromises()
+  expect(browser.emptyGene.value).toBeNull()
 })
 it('exports the full task, handles errors and prevents duplicate requests', async () => {
   const { browser, wrapper } = setup()

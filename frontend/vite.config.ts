@@ -11,6 +11,7 @@ export default defineConfig({
     },
   },
   server: {
+    fs: { allow: [fileURLToPath(new URL('.', import.meta.url)), fileURLToPath(new URL('../docs/site', import.meta.url))] },
     port: 5173,
     allowedHosts:['sgrna.fastun.moryu.top'],
     proxy: {

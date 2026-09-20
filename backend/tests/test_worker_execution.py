@@ -331,7 +331,7 @@ async def test_design_worker_publishes_pipeline_artifacts_in_child_process(
     )
     assert manifest_response.status_code == 200
     reference_snapshot = manifest_response.json()["reference_snapshot"]
-    assert reference_snapshot["release_id"] == "vivo-sgrna-reference-2026.09"
+    assert reference_snapshot["release_id"] == "contexttss-crispr-reference-2026.09"
     assert reference_snapshot["species"] == "human"
     assert reference_snapshot["assembly"] == "hg38"
     assert reference_snapshot["resources"][0]["resource_id"] == "annotation.gencode"

@@ -102,9 +102,9 @@ def test_run_manifest_binds_specification_profile_and_reference_snapshot(
     task = DesignTaskRecord(
         public_id="tsk_0123456789abcdef",
         specification_checksum="a" * 64,
-        profile_id="vivo-sgrna-v2",
+        profile_id="contexttss-crispr-v2",
         profile_version="0.2.0",
-        reference_release_id="vivo-sgrna-reference-2026.09",
+        reference_release_id="contexttss-crispr-reference-2026.09",
     )
 
     registrations = publish_artifact_files(
@@ -126,9 +126,9 @@ def test_run_manifest_binds_specification_profile_and_reference_snapshot(
     payload = json.loads(manifest)
 
     assert payload["run_identity"]["inputs"] == {
-        "algorithm_profile": {"id": "vivo-sgrna-v2", "version": "0.2.0"},
-        "pipeline": "vivo-sgrna-v2",
-        "reference_release_id": "vivo-sgrna-reference-2026.09",
+        "algorithm_profile": {"id": "contexttss-crispr-v2", "version": "0.2.0"},
+        "pipeline": "contexttss-crispr-v2",
+        "reference_release_id": "contexttss-crispr-reference-2026.09",
         "reference_snapshot_id": snapshot.snapshot_id,
         "specification_checksum": "a" * 64,
     }

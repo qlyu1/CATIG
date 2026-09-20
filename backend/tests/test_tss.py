@@ -71,24 +71,46 @@ def selection_inputs(reference_data_dir):
     return organism, target, strategy, fantom, TranscriptCatalog(gene_db)
 
 
-def test_fantom_precedes_generic_and_low_activity_uses_fallback(selection_inputs):
+def test_fantom_precedes_generic_and_low_activity_never_uses_fallback(selection_inputs):
     organism, target, strategy, fantom, transcripts = selection_inputs
     selected = resolve_tss(target, organism, strategy, fantom, transcripts)
     assert selected.selected_sites[0].source == "fantom5"
     assert selected.fallback_reason is None
     low = strategy.model_copy(update={"minimum_tpm": 10000.0})
     inactive = resolve_tss(target, organism, low, fantom, transcripts)
-    assert inactive.status == "selected"
-    assert inactive.selected_sites[0].source == "mane_select"
-    assert inactive.selected_sites[0].median_tpm is None
-    assert inactive.fallback_reason == "FANTOM_ACTIVITY_INSUFFICIENT"
-    assert inactive.attempts == (("fantom5", "no_active_tss"), ("mane_select", "selected"))
+    assert inactive.status == "no_active_tss"
+    assert not inactive.selected_sites
+    assert inactive.evidence_count == 1
+    assert inactive.fallback_reason is None
+    assert inactive.attempts == (("fantom5", "no_active_tss"),)
     disabled = resolve_tss(
         target, organism, low.model_copy(update={"allow_tss_fallback": False}), fantom, transcripts
     )
     assert disabled.status == "no_active_tss"
     assert not disabled.selected_sites
     assert disabled.fallback_reason is None
+
+
+def test_insufficient_detection_fraction_is_not_missing_annotation(selection_inputs, monkeypatch):
+    organism, target, strategy, fantom, transcripts = selection_inputs
+    np.save(fantom.matrix_path, np.asarray([[50.0, 0.0]], dtype=np.float32))
+    with sqlite3.connect(fantom.database_path) as connection:
+        connection.execute(
+            "UPDATE contexts SET sample_indices_json='[0,1]', "
+            "sample_ids_json='[\"human-1\",\"human-2\"]', replicate_count=2 "
+            "WHERE species='human'",
+        )
+
+    def unexpected_generic_lookup(*args):
+        pytest.fail('Insufficient detection fraction must not trigger generic lookup')
+
+    monkeypatch.setattr(transcripts, 'select', unexpected_generic_lookup)
+    result = resolve_tss(target, organism, strategy.model_copy(update={
+        'minimum_tpm': 1.0, 'minimum_detection_fraction': 0.75,
+    }), fantom, transcripts)
+    assert result.status == 'no_active_tss'
+    assert result.evidence_count == 1
+    assert result.selected_sites == () and result.fallback_reason is None
 
 
 def test_renamed_gene_uses_stable_identity_and_never_false_falls_back(selection_inputs):
@@ -104,7 +126,9 @@ def test_ambiguity_respects_disabled_fallback_and_missing_index_always_blocks(se
     organism, target, strategy, fantom, transcripts = selection_inputs
     with sqlite3.connect(transcripts.database_path) as connection:
         connection.execute("UPDATE fantom_gene_peaks SET status='ambiguous'")
-    result = resolve_tss(target, organism, strategy.model_copy(update={'allow_tss_fallback': False}), fantom, transcripts)
+    result = resolve_tss(
+        target, organism, strategy.model_copy(update={'allow_tss_fallback': False}), fantom, transcripts,
+    )
     assert result.status == 'identity_ambiguous'
     assert result.identity_conflicts[0].reason == 'unresolved'
     assert result.identity_conflicts[0].peak_count == 1
@@ -130,15 +154,16 @@ def test_preflight_serializes_identity_conflict_details(selection_inputs):
         human_expression_matrix=fantom.matrix_path, mouse_expression_matrix=None,
     ))
     response = PreflightTargetSummary.model_validate(asdict(report.targets[0])).model_dump(mode='json')
-    assert response['issue_code'] is None
-    assert response['fallback_reason'] == 'FANTOM_IDENTITY_AMBIGUOUS'
-    assert response['source'] == 'mane_select'
-    assert 'GENERIC_TSS_FALLBACK' in report.required_warning_codes
+    assert response['issue_code'] == 'FANTOM_IDENTITY_AMBIGUOUS'
+    assert response['fallback_reason'] is None
+    assert response['source'] is None
+    assert report.blocker_count == 1
+    assert 'GENERIC_TSS_FALLBACK' not in report.required_warning_codes
     assert response['identity_conflicts'] == [{'reason': 'unresolved', 'peak_count': 1, 'examples': []}]
 
 
 @pytest.mark.parametrize('low_activity', [False, True])
-def test_mixed_identity_uses_only_reliable_peaks_and_preserves_fallback(selection_inputs, low_activity):
+def test_mixed_identity_uses_only_reliable_peaks_without_low_activity_fallback(selection_inputs, low_activity):
     organism, target, strategy, fantom, transcripts = selection_inputs
     with sqlite3.connect(transcripts.database_path) as connection:
         connection.execute('INSERT INTO fantom_gene_peaks VALUES (?,?,?,?,?)',
@@ -149,10 +174,13 @@ def test_mixed_identity_uses_only_reliable_peaks_and_preserves_fallback(selectio
     assert lookup.peak_ids == ('human-myh7-p1',)
     assert lookup.ambiguous_count == 1
     selected = resolve_tss(target, organism, strategy, fantom, transcripts)
-    assert selected.status == 'selected'
-    assert selected.selected_sites[0].source == ('mane_select' if low_activity else 'fantom5')
+    assert selected.status == ('no_active_tss' if low_activity else 'selected')
+    if low_activity:
+        assert not selected.selected_sites
+    else:
+        assert selected.selected_sites[0].source == 'fantom5'
     assert selected.attempts[0] == ('fantom_identity', 'ambiguous_peaks_excluded:1')
-    assert selected.fallback_reason == ('FANTOM_ACTIVITY_INSUFFICIENT' if low_activity else None)
+    assert selected.fallback_reason is None
 
 
 def test_rejected_wrong_gene_links_allow_absent_annotation_fallback(selection_inputs):
@@ -167,8 +195,9 @@ def test_rejected_wrong_gene_links_allow_absent_annotation_fallback(selection_in
         connection.execute('INSERT INTO fantom_gene_peaks VALUES (?,?,?,?,?)',
                            ('human', target.gene_id, 'ambiguous-peak', 'ambiguous', 'symbol+transcript'))
     result = resolve_tss(target, organism, strategy, fantom, transcripts)
-    assert result.status == 'selected'
-    assert result.fallback_reason == 'FANTOM_IDENTITY_AMBIGUOUS'
+    assert result.status == 'identity_ambiguous'
+    assert result.fallback_reason is None
+    assert not result.selected_sites
 
 
 def test_unknown_identity_status_is_a_data_error(selection_inputs):
@@ -180,16 +209,18 @@ def test_unknown_identity_status_is_a_data_error(selection_inputs):
     assert result.fallback_reason is None
 
 
-def test_fantom_mapping_failure_respects_fallback_switch(selection_inputs):
+def test_fantom_mapping_failure_never_triggers_fallback(selection_inputs):
     organism, target, strategy, fantom, transcripts = selection_inputs
     with sqlite3.connect(fantom.database_path) as connection:
         connection.execute("UPDATE peaks SET liftover_status='unmapped'")
     result = resolve_tss(target, organism, strategy, fantom, transcripts)
-    assert result.status == 'selected'
-    assert result.selected_sites[0].source == 'mane_select'
-    assert result.fallback_reason == 'FANTOM_TSS_MAPPING_INVALID'
+    assert result.status == 'invalid_tss_mapping'
+    assert not result.selected_sites
+    assert result.fallback_reason is None
     assert result.attempts[0] == ('fantom5', 'invalid_tss_mapping')
-    result = resolve_tss(target, organism, strategy.model_copy(update={'allow_tss_fallback': False}), fantom, transcripts)
+    result = resolve_tss(
+        target, organism, strategy.model_copy(update={'allow_tss_fallback': False}), fantom, transcripts,
+    )
     assert result.status == "invalid_tss_mapping"
     assert result.fallback_reason is None
 
@@ -218,9 +249,9 @@ def test_mapping_failure_with_invalid_expression_remains_blocked(selection_input
     assert not result.selected_sites
 
 
-@pytest.mark.parametrize('failure', ['identity', 'mapping'])
+@pytest.mark.parametrize('failure', ['activity', 'identity', 'mapping'])
 @pytest.mark.parametrize('generic', ['canonical', 'none', 'missing_resource'])
-def test_fantom_failures_preserve_reason_through_generic_selection(selection_inputs, failure, generic):
+def test_existing_annotation_failures_do_not_consult_generic_sources(selection_inputs, failure, generic, monkeypatch):
     from app.design.pipeline import _target_evidence_result
     from app.design.results import TssEvidenceResult
 
@@ -228,24 +259,27 @@ def test_fantom_failures_preserve_reason_through_generic_selection(selection_inp
     if failure == 'identity':
         with sqlite3.connect(transcripts.database_path) as connection:
             connection.execute("UPDATE fantom_gene_peaks SET status='ambiguous'")
-    else:
+    elif failure == 'mapping':
         with sqlite3.connect(fantom.database_path) as connection:
             connection.execute("UPDATE peaks SET liftover_status='unmapped'")
+    else:
+        strategy = strategy.model_copy(update={'minimum_tpm': 10000.0})
     with sqlite3.connect(transcripts.database_path) as connection:
         connection.execute("DELETE FROM transcript_tss WHERE source='mane_select'")
         if generic == 'none':
             connection.execute('DELETE FROM transcript_tss')
         elif generic == 'missing_resource':
             connection.execute("DELETE FROM transcript_tss_sources WHERE source='mane_select'")
+    def unexpected_generic_lookup(*args):
+        pytest.fail('Existing FANTOM annotation must not trigger generic lookup')
+
+    monkeypatch.setattr(transcripts, 'select', unexpected_generic_lookup)
     result = resolve_tss(target, organism, strategy, fantom, transcripts)
-    assert result.fallback_reason == ('FANTOM_IDENTITY_AMBIGUOUS' if failure == 'identity' else 'FANTOM_TSS_MAPPING_INVALID')
-    assert result.status == {'canonical': 'selected', 'none': 'no_usable_annotation', 'missing_resource': 'fallback_data_unavailable'}[generic]
-    if generic == 'canonical':
-        assert result.selected_sites[0].source == 'gencode_canonical'
-        assert result.selected_sites[0].median_tpm is None
-        assert not result.selected_sites[0].context_specific
-    else:
-        assert not result.selected_sites
+    assert result.fallback_reason is None
+    assert result.status == {
+        'activity': 'no_active_tss', 'identity': 'identity_ambiguous', 'mapping': 'invalid_tss_mapping',
+    }[failure]
+    assert not result.selected_sites
     if failure == 'identity':
         assert result.identity_conflicts and result.context_name
         assert result.attempts[0] == ('fantom5', 'identity_ambiguous')
@@ -256,7 +290,7 @@ def test_fantom_failures_preserve_reason_through_generic_selection(selection_inp
     assert restored.selection_attempts == result.attempts
 
 
-def test_identity_fallback_still_validates_expression_context(selection_inputs):
+def test_identity_failure_still_validates_expression_context(selection_inputs):
     organism, target, strategy, fantom, transcripts = selection_inputs
     with sqlite3.connect(transcripts.database_path) as connection:
         connection.execute("UPDATE fantom_gene_peaks SET status='ambiguous'")
@@ -264,24 +298,25 @@ def test_identity_fallback_still_validates_expression_context(selection_inputs):
         resolve_tss(target, organism, strategy.model_copy(update={'context_id': 'missing'}), fantom, transcripts)
 
 
-def test_low_activity_can_reach_canonical_or_exhaust_annotation(selection_inputs):
+def test_missing_annotation_can_reach_canonical_or_exhaust_annotation(selection_inputs):
     organism, target, strategy, fantom, transcripts = selection_inputs
-    strategy = strategy.model_copy(update={"minimum_tpm": 10000.0})
+    with sqlite3.connect(fantom.database_path) as connection:
+        connection.execute("DELETE FROM peaks")
     with sqlite3.connect(transcripts.database_path) as connection:
         connection.execute("DELETE FROM transcript_tss WHERE source='mane_select'")
     result = resolve_tss(target, organism, strategy, fantom, transcripts)
     assert result.selected_sites[0].source == "gencode_canonical"
-    assert result.fallback_reason == "FANTOM_ACTIVITY_INSUFFICIENT"
+    assert result.fallback_reason == "FANTOM_ANNOTATION_MISSING"
     with sqlite3.connect(transcripts.database_path) as connection:
         connection.execute("DELETE FROM transcript_tss")
     exhausted = resolve_tss(target, organism, strategy, fantom, transcripts)
     assert exhausted.status == "no_usable_annotation"
-    assert exhausted.fallback_reason == "FANTOM_ACTIVITY_INSUFFICIENT"
+    assert exhausted.fallback_reason == "FANTOM_ANNOTATION_MISSING"
 
 
 @pytest.mark.parametrize("canonical", [False, True])
-@pytest.mark.parametrize('failure', ['activity', 'identity', 'mapping'])
-def test_mouse_unusable_fantom_uses_refseq_then_ensembl(reference_data_dir, canonical, failure):
+@pytest.mark.parametrize('failure', ['missing', 'activity', 'identity', 'mapping'])
+def test_mouse_fallback_requires_missing_annotation(reference_data_dir, canonical, failure):
     registry = ReferenceRegistry(reference_data_dir)
     database = registry.file_for("annotation.gencode", "query_database")
     install_catalog(database)
@@ -296,12 +331,17 @@ def test_mouse_unusable_fantom_uses_refseq_then_ensembl(reference_data_dir, cano
     if failure == 'mapping':
         with sqlite3.connect(registry.file_for('expression.fantom5', 'query_database')) as connection:
             connection.execute("UPDATE peaks SET liftover_status='unmapped' WHERE species='mouse'")
+    if failure == 'missing':
+        with sqlite3.connect(registry.file_for('expression.fantom5', 'query_database')) as connection:
+            connection.execute("DELETE FROM peaks WHERE species='mouse'")
     payload = valid_payload()
     payload["organism"] = {"species": "mouse", "assembly": "mm10"}
     payload["targets"][0].update(
         input_value="Myh7", gene_id="ENSMUSG00000053093", gene_symbol="Myh7", species="mouse", tax_id=10090
     )
-    payload["strategy"].update(context_id="mouse:cardiomyocyte-abcd1234", minimum_cage_activity=10000.0)
+    payload["strategy"].update(
+        context_id="mouse:cardiomyocyte-abcd1234", minimum_cage_activity=10000.0 if failure == 'activity' else 1.0,
+    )
     data = DesignInput.model_validate({key: payload[key] for key in ("organism", "experiment", "targets", "strategy")})
     report = analyze_preflight(data, PreflightResourcePaths(
         gene_catalog=database,
@@ -309,13 +349,20 @@ def test_mouse_unusable_fantom_uses_refseq_then_ensembl(reference_data_dir, cano
         human_expression_matrix=None,
         mouse_expression_matrix=registry.file_for("expression.fantom5", "mouse_tpm_matrix"),
     ))
-    assert report.blocker_count == 0
-    assert report.targets[0].source == ("ensembl_canonical" if canonical else "refseq_select")
-    assert report.targets[0].fallback_reason == {
-        'activity': 'FANTOM_ACTIVITY_INSUFFICIENT', 'identity': 'FANTOM_IDENTITY_AMBIGUOUS',
-        'mapping': 'FANTOM_TSS_MAPPING_INVALID',
-    }[failure]
-    assert "GENERIC_TSS_FALLBACK" in report.required_warning_codes
+    if failure == 'missing':
+        assert report.blocker_count == 0
+        assert report.targets[0].source == ("ensembl_canonical" if canonical else "refseq_select")
+        assert report.targets[0].fallback_reason == 'FANTOM_ANNOTATION_MISSING'
+        assert "GENERIC_TSS_FALLBACK" in report.required_warning_codes
+    else:
+        assert report.blocker_count == 1
+        assert report.targets[0].source is None
+        assert report.targets[0].fallback_reason is None
+        assert report.targets[0].issue_code == {
+            'activity': 'NO_ACTIVE_TSS', 'identity': 'FANTOM_IDENTITY_AMBIGUOUS',
+            'mapping': 'FANTOM_TSS_MAPPING_INVALID',
+        }[failure]
+        assert 'GENERIC_TSS_FALLBACK' not in report.required_warning_codes
 
 
 def test_absent_fantom_annotation_uses_generic_without_expression_metrics(selection_inputs):
@@ -401,11 +448,11 @@ def test_invalid_context_and_custom_bed_never_use_generic(selection_inputs):
     assert result.fallback_reason is None
 
 
-@pytest.mark.parametrize("reason", ["FANTOM_ANNOTATION_MISSING", "FANTOM_ACTIVITY_INSUFFICIENT"])
-def test_preflight_shares_resolution_and_requires_generic_warning(selection_inputs, reason):
+@pytest.mark.parametrize("missing", [True, False])
+def test_preflight_shares_resolution_and_only_warns_for_missing_annotation(selection_inputs, missing):
     organism, target, strategy, fantom, transcripts = selection_inputs
     payload = valid_payload()
-    if reason == "FANTOM_ANNOTATION_MISSING":
+    if missing:
         with sqlite3.connect(fantom.database_path) as connection:
             connection.execute("DELETE FROM peaks")
     else:
@@ -415,8 +462,17 @@ def test_preflight_shares_resolution_and_requires_generic_warning(selection_inpu
     paths = PreflightResourcePaths(transcripts.database_path, fantom.database_path, fantom.matrix_path, None)
     report = analyze_preflight(data, paths)
     selected = resolve_tss(target, organism, strategy, fantom, transcripts)
-    assert report.blocker_count == 0
-    assert report.targets[0].source == selected.selected_sites[0].source
-    assert report.targets[0].fallback_reason == reason
-    assert "GENERIC_TSS_FALLBACK" in report.required_warning_codes
+    if missing:
+        assert report.blocker_count == 0
+        assert report.targets[0].source == selected.selected_sites[0].source
+        assert report.targets[0].fallback_reason == "FANTOM_ANNOTATION_MISSING"
+        assert "GENERIC_TSS_FALLBACK" in report.required_warning_codes
+    else:
+        assert report.blocker_count == 1
+        assert selected.status == 'no_active_tss'
+        assert report.targets[0].source is None
+        assert report.targets[0].issue_code == 'NO_ACTIVE_TSS'
+        assert report.targets[0].fallback_reason is None
+        assert report.skipped_targets[0].issue_code == 'NO_ACTIVE_TSS'
+        assert "GENERIC_TSS_FALLBACK" not in report.required_warning_codes
     assert len(report.required_warning_codes) == len(set(report.required_warning_codes))

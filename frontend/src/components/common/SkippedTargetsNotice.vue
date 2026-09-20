@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { DeepReadonly } from 'vue'
 import { computed } from 'vue'
-import { NAlert, NCollapse, NCollapseItem, NDataTable } from 'naive-ui'
+import { NDataTable, NTag } from 'naive-ui'
 import type { DataTableColumns } from 'naive-ui'
 import { useI18n } from 'vue-i18n'
 import type { SkippedTarget } from '@/types/design'
@@ -20,25 +20,35 @@ const columns = computed<DataTableColumns<Target>>(() => [
 </script>
 
 <template>
-  <NAlert
+  <section
     v-if="props.targets.length"
-    type="warning"
-    :bordered="false"
-    :title="t(props.planned ? 'design.skipped.planned' : 'design.skipped.completed', { count: props.targets.length })"
+    class="skipped-targets"
   >
-    <p>{{ t('design.skipped.description') }}</p>
-    <NCollapse>
-      <NCollapseItem :title="t('design.skipped.details')">
-        <NDataTable
-          size="small"
-          :bordered="false"
-          :columns="columns"
-          :data="[...props.targets]"
-          :pagination="{ pageSize: 10 }"
-          :row-key="(target: Target) => target.gene_id"
-          :scroll-x="560"
-        />
-      </NCollapseItem>
-    </NCollapse>
-  </NAlert>
+    <header class="skipped-targets__header">
+      <NTag
+        type="warning"
+        size="small"
+        :bordered="false"
+      >
+        {{ t(props.planned ? 'design.skipped.planned' : 'design.skipped.completed', { count: props.targets.length }) }}
+      </NTag>
+      <p>{{ t('design.skipped.reviewHelp') }}</p>
+    </header>
+    <NDataTable
+      size="small"
+      :bordered="false"
+      :columns="columns"
+      :data="[...props.targets]"
+      :pagination="props.targets.length > 10 ? { pageSize: 10 } : false"
+      :row-key="(target: Target) => target.gene_id"
+      :scroll-x="560"
+    />
+  </section>
 </template>
+
+<style scoped>
+.skipped-targets { margin-top: 1rem; padding-top: 1rem; border-top: 1px solid var(--border-subtle); }
+.skipped-targets__header { display: flex; align-items: center; flex-wrap: wrap; gap: 0.5rem 0.75rem; margin-bottom: 0.75rem; }
+.skipped-targets__header p { margin: 0; color: var(--text-muted); font-size: 0.75rem; line-height: 1.5; }
+.skipped-targets :deep(.n-data-table) { font-size: 0.78rem; }
+</style>

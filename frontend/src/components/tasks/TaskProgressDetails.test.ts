@@ -24,7 +24,7 @@ vi.mock('@vueuse/core', async (importOriginal) => {
 const task: DesignTaskSnapshot = {
   id: 'tsk_progress_test', status: 'running', stage: 'candidate_generation', progress: 0.2,
   project_name: 'Library', species: 'human', assembly: 'GRCh38', mode: 'CRISPRi',
-  target_count: 10000, skipped_target_count: 12, algorithm_profile_id: 'vivo-sgrna-v2',
+  target_count: 10000, skipped_target_count: 12, algorithm_profile_id: 'contexttss-crispr-v2',
   algorithm_profile_version: '0.2.0', reference_release_id: 'reference-test',
   created_at: '2026-09-14T00:00:00Z', updated_at: '2026-09-14T00:01:00Z',
 }
@@ -45,6 +45,22 @@ function render(snapshot: DesignTaskSnapshot, locale = 'zh-CN') {
 }
 
 describe('task work counters', () => {
+  it.each(['zh-CN', 'en-US'])('shows frozen batch totals and separates global selection in %s', async locale => {
+    const snapshot: DesignTaskSnapshot = { ...task, stage: 'off_target', progress_details: {
+      ...details, phase: 'searching', round_number: 2, total_rounds: 3,
+      round_sequences: 4096, assessed_sequences: 4096, total_sequences: 10000,
+    } }
+    const wrapper = render(snapshot, locale)
+    expect(wrapper.get('h2').text()).toContain('2 / 3')
+    expect(wrapper.text()).toContain('4,096 / 10,000')
+    expect(wrapper.find('[data-step="selecting"]').exists()).toBe(false)
+    await wrapper.setProps({ task: { ...snapshot, progress_details: {
+      ...snapshot.progress_details!, phase: 'selecting', round_number: 3, assessed_sequences: 10000,
+    } } })
+    expect(wrapper.get('h2').text()).toContain(locale === 'zh-CN' ? '全局文库选择' : 'Selecting the global library')
+    expect(wrapper.find('.batch-counts').exists()).toBe(false)
+    wrapper.unmount()
+  })
   it('animates only the current step and stops on refresh failure or termination', async () => {
     const snapshot: DesignTaskSnapshot = { ...task, progress_details: {
       ...details, current_gene_symbol: 'MYH7', gene_step: 'evidence',

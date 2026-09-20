@@ -77,6 +77,12 @@ async def test_parenthesized_mouse_symbol_resolves_and_reaches_preflight(
             "INSERT INTO genes VALUES (?,?,?,?,?,?,?,?,?)",
             ("mouse", "ENSMUSG_ROSA_TEST", "Gt(ROSA)26Sor", "lncRNA", "chr6", 100, 300, "-", "test"),
         )
+    with sqlite3.connect(registry.file_for('annotation.identifiers', 'query_database')) as connection:
+        connection.execute('INSERT INTO identities VALUES (?,?,?)', ('mouse', 'MGI:104735', 'Gt(ROSA)26Sor'))
+        connection.execute('INSERT INTO targets VALUES (?,?,?,?)',
+                           ('mouse', 'MGI:104735', 'ENSMUSG_ROSA_TEST', 'Gt(ROSA)26Sor'))
+        connection.execute('INSERT INTO identifiers VALUES (?,?,?,?,?,?)',
+                           ('mouse', 'gt(rosa)26sor', 'symbol', 'MGI:104735', 1, 'test'))
     response = await client.post("/api/v1/genes/resolve", json={
         "organism": {"species": "mouse", "assembly": "mm10"},
         "items": [{"value": "Gt(ROSA)26Sor", "source": "upload", "source_row": 8660},

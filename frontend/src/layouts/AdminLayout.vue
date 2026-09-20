@@ -71,7 +71,7 @@ async function logout(): Promise<void> {
         >
           <LogoMark class="admin-brand__mark" />
           <div>
-            <strong>Vivo-sgRNA</strong>
+            <strong>{{ t('common.productName') }}</strong>
             <small>{{ t('admin.console') }}</small>
           </div>
         </RouterLink>
@@ -237,7 +237,7 @@ async function logout(): Promise<void> {
 
 .admin-brand div { display: grid; gap: 0.12rem; min-width: 0; }
 .admin-brand strong { font-size: 0.84rem; letter-spacing: -0.01em; }
-.admin-brand small { color: var(--text-soft); font-size: 0.64rem; }
+.admin-brand small { color: var(--text-muted); font-size: var(--font-size-caption); }
 
 .admin-navigation {
   display: grid;
@@ -253,7 +253,7 @@ async function logout(): Promise<void> {
   padding: 0 0.65rem;
   color: var(--text-soft);
   font-family: var(--font-mono);
-  font-size: 0.6rem;
+  font-size: var(--font-size-caption);
   font-weight: 700;
   letter-spacing: 0.12em;
   text-transform: uppercase;
@@ -346,7 +346,7 @@ async function logout(): Promise<void> {
 
 .admin-identity__icon { flex: 0 0 auto; color: var(--accent); }
 .admin-identity__copy { display: grid; gap: 0.12rem; min-width: 0; }
-.admin-identity span { color: var(--text-soft); font-size: 0.62rem; }
+.admin-identity span { color: var(--text-muted); font-size: var(--font-size-caption); }
 .admin-identity strong { color: var(--text-strong); font-size: 0.76rem; overflow-wrap: anywhere; }
 
 .admin-utilities { display: flex; flex-wrap: wrap; gap: 0.35rem; }

@@ -3,7 +3,8 @@ from __future__ import annotations
 import csv
 import json
 import sqlite3
-from dataclasses import dataclass
+from collections import Counter
+from dataclasses import asdict, dataclass
 from functools import partial
 from pathlib import Path
 from time import monotonic, time_ns
@@ -15,7 +16,7 @@ from app.design.candidates import (
     RegulatoryGuideContext,
 )
 from app.design.fantom import FantomCatalog
-from app.design.gene_catalog import GeneCatalog, KnockoutTargetSelection
+from app.design.gene_catalog import MITOCHONDRIAL_TARGET_UNSUPPORTED, GeneCatalog, KnockoutTargetSelection
 from app.design.genome import IndexedFasta
 from app.design.library import assess_library
 from app.design.models import (
@@ -32,7 +33,13 @@ from app.design.offtarget import (
     run_crispritz,
     score_crispritz_targets,
 )
-from app.design.profile import algorithm_profile_for
+from app.design.profile import (
+    CANDIDATES_PER_POSITION_BIN,
+    MINIMUM_CFD_SCORE,
+    MINIMUM_CUT_SPACING_BP,
+    MINIMUM_MIT_SCORE,
+    algorithm_profile_for,
+)
 from app.design.progress import ProgressCallback, ProgressReporter
 from app.design.registry import MODE_REGISTRY
 from app.design.regulatory_context import RegulatoryContextIndex
@@ -51,6 +58,7 @@ from app.design.results import (
     QcCheck,
     QcDocument,
     RegulatoryContextResult,
+    SelectionAuditResult,
     TssEvidenceResult,
     TssGuideContextResult,
     TssPeakResult,
@@ -60,7 +68,7 @@ from app.design.transcript_catalog import TranscriptCatalog
 from app.design.tss import TssResolution, TssSite, tss_failure_code
 
 COMMON_LIMITATIONS = (
-    "CFD scores describe sequence-based risk, not a validated safety threshold; "
+    "CFD and MIT >=50 are operational QC gates, not validated experimental safety thresholds; "
     "unique exact matching is not a complete risk assessment.",
     "Outputs contain candidate spacers; controls and vector-specific synthesis oligos are outside this task's scope.",
     "Activity ranking uses a transparent sequence and target-position evidence model "
@@ -128,6 +136,12 @@ def run_design_pipeline(
         nuclease=specification.experiment.nuclease,
     ):
         raise ValueError("the requested design mode is incompatible with the selected organism or nuclease")
+    # Executable targets are frozen by preflight. Reject bypassed/invalid specs
+    # before candidate generation rather than silently changing that snapshot.
+    catalog = GeneCatalog(resources.gene_catalog)
+    mitochondrial_ids = catalog.mitochondrial_gene_ids(specification.organism)
+    if any(target.gene_id in mitochondrial_ids for target in specification.targets):
+        raise ValueError(f"{MITOCHONDRIAL_TARGET_UNSUPPORTED}: exclude mitochondrial targets through preflight")
     strategy = specification.strategy
     mode_strategy = strategy_for(mode_definition.id)
     components = MODE_REGISTRY.resolve_components(
@@ -164,7 +178,7 @@ def run_design_pipeline(
             raise FileNotFoundError("regulatory design resources are unavailable")
         fantom = FantomCatalog(resources.fantom_catalog, matrix_path)
     elif mode_definition.strategy_kind == "knockout":
-        gene_catalog = GeneCatalog(resources.gene_catalog)
+        gene_catalog = catalog
     else:
         raise TypeError("unsupported targeting strategy")
 
@@ -215,7 +229,11 @@ def run_design_pipeline(
         )
 
     started = monotonic()
-    reporter.report("off_target", 0.45, phase="selecting", last_gene_id=None, last_gene_symbol=None, gene_step=None)
+    reporter.report("off_target", 0.45, phase="searching", last_gene_id=None, last_gene_symbol=None, gene_step=None)
+
+    def assessment_progress(scored: int | None = None) -> float:
+        count = reporter.details.assessed_sequences if scored is None else scored
+        return 0.45 + 0.33 * count / max(1, reporter.details.total_sequences or 0)
 
     def assess_round(candidates: tuple[GuideCandidate, ...], round_number: int) -> dict[str, GuideSpecificity]:
         remaining = timeout_seconds - (monotonic() - started)
@@ -223,7 +241,7 @@ def run_design_pipeline(
             raise TimeoutError("Off-target assessment exceeded the total time limit")
         reporter.report(
             "off_target",
-            0.45,
+            assessment_progress(),
             phase="searching",
             round_number=round_number,
             round_sequences=len(candidates),
@@ -239,10 +257,10 @@ def run_design_pipeline(
             timeout_seconds=max(1, int(remaining)),
             runner=run_crispritz,
             on_reference=lambda reference: reporter.report(
-                "off_target", 0.45, search_reference=reference, force=True
+                "off_target", assessment_progress(), search_reference=reference, force=True
             ),
         )
-        reporter.report("off_target", 0.45, phase="scoring")
+        reporter.report("off_target", assessment_progress(), phase="scoring")
         scores = components.specificity_model.score(
             target_path,
             crispritz,
@@ -252,8 +270,8 @@ def run_design_pipeline(
         )
         reporter.report(
             "off_target",
-            0.45,
-            phase="selecting",
+            assessment_progress(reporter.details.assessed_sequences + len(scores)),
+            phase="scoring",
             assessed_sequences=reporter.details.assessed_sequences + len(scores),
         )
         return scores
@@ -265,13 +283,16 @@ def run_design_pipeline(
         assess=assess_round,
         progress=lambda update: reporter.report(
             "off_target",
-            0.45,
+            0.45 + 0.33 * update.assessed_sequences / max(1, update.total_sequences),
             phase=update.phase,
             round_number=update.round_number,
             round_genes=update.round_genes,
             round_sequences=update.round_sequences,
             genes_for_assessment=update.genes_for_assessment,
             genes_with_scores=update.genes_with_scores,
+            total_sequences=update.total_sequences,
+            total_rounds=update.total_rounds,
+            assessed_sequences=update.assessed_sequences,
             force=True,
         ),
     )
@@ -311,6 +332,7 @@ def run_design_pipeline(
                 final,
                 requested_guides=specification.experiment.guides_per_gene,
                 context_evidence=context_evidence,
+                mode=specification.experiment.mode,
             )
         )
         reporter.report(
@@ -342,12 +364,14 @@ def run_design_pipeline(
         algorithm_profile_id=algorithm_profile.id,
         algorithm_profile_version=algorithm_profile.version,
         components=components.ids,
+        selection_rules=algorithm_profile.selection_rules(),
         tss_selection_policy=algorithm_profile.tss_selection_policy
         if specification.strategy.kind == "regulatory"
         else None,
         reference_release_id=reference_release_id,
         summary=summary,
         off_target=OffTargetRunResult(
+            score_model="CFD + MIT",
             status="completed" if specificity_by_sequence else "not_run",
             maximum_mismatches=algorithm_profile.maximum_mismatches,
             searched_guide_count=len(specificity_by_sequence),
@@ -412,6 +436,7 @@ def _gene_result(
     *,
     requested_guides: int,
     context_evidence: dict[str, RegulatoryContextResult] | None = None,
+    mode: CrisprMode | None = None,
 ) -> GeneDesignResult:
     selected_count = len(final.selected)
     if selected_count == requested_guides:
@@ -439,6 +464,8 @@ def _gene_result(
         ),
         shortlist_count=sum(evaluation.candidate.shortlist_rank is not None for evaluation in final.evaluations),
         selected_guide_count=selected_count,
+        selection_audit=SelectionAuditResult.model_validate(asdict(final.audit)) if final.audit else None,
+        position_windows=MODE_WINDOWS.get(mode, {}) if mode is not None else {},
         target_evidence=_target_evidence_result(selection),
         guides=tuple(
             _guide_result(evaluation, (context_evidence or {}).get(evaluation.candidate.id))
@@ -512,6 +539,9 @@ def _guide_result(
             mismatch_site_counts=specificity.mismatch_site_counts,
             cfd_risk_sum=specificity.cfd_risk_sum,
             cfd_specificity_score=specificity.cfd_specificity_score,
+            mit_specificity_score=specificity.mit_specificity_score,
+            mit_risk_sum=specificity.mit_risk_sum,
+            maximum_off_target_mit=specificity.maximum_off_target_mit,
             maximum_off_target_cfd=specificity.maximum_off_target_cfd,
             top_off_targets=tuple(
                 OffTargetSiteResult(
@@ -521,6 +551,7 @@ def _guide_result(
                     target_sequence=site.target_sequence,
                     mismatches=site.mismatches,
                     cfd_site_score=site.cfd_site_score,
+                    mit_site_score=site.mit_site_score,
                 )
                 for site in specificity.top_off_targets
             ),
@@ -573,6 +604,15 @@ def _guide_result(
         backup_rank=evaluation.backup_rank,
         reason_codes=evaluation.reason_codes,
         regulatory_context=regulatory_context,
+        position_bin_id=candidate.position_bin_id,
+        position_bin_start_bp=candidate.position_bin_start_bp,
+        position_bin_end_bp=candidate.position_bin_end_bp,
+        position_bin_rank=candidate.position_bin_rank,
+        position_selection_round=candidate.position_selection_round,
+        pool_exclusion_reason=candidate.pool_exclusion_reason,
+        qc_passed=evaluation.qc_passed,
+        stage_b_bin_id=evaluation.stage_b_bin_id,
+        final_selection_phase=evaluation.final_selection_phase,
     )
 
 
@@ -643,9 +683,43 @@ def _qc_document(task_id: str, result: DesignResultDocument) -> QcDocument:
         )
         for gene in result.genes
     )
+    selected = [guide for gene in result.genes for guide in gene.guides if guide.decision == "selected"]
+    unique = len({guide.sequence for guide in selected}) == len(selected)
+    score_gates = all(
+        guide.qc_passed is True
+        and guide.specificity is not None
+        and guide.specificity.cfd_specificity_score >= MINIMUM_CFD_SCORE
+        and guide.specificity.mit_specificity_score is not None
+        and guide.specificity.mit_specificity_score >= MINIMUM_MIT_SCORE
+        for guide in selected
+    )
+    exact_gates = all(guide.specificity is not None and guide.specificity.exact_site_count == 1 for guide in selected)
+    spacing = True
+    bin_cap = True
+    has_bins = False
+    for gene in result.genes:
+        chosen = [guide for guide in gene.guides if guide.decision == "selected"]
+        spacing &= all(
+            a.contig != b.contig or abs(a.cut_position_0based - b.cut_position_0based) >= MINIMUM_CUT_SPACING_BP
+            for index, a in enumerate(chosen)
+            for b in chosen[index + 1 :]
+        )
+        counts = Counter(
+            guide.position_bin_id
+            for guide in gene.guides
+            if guide.shortlist_rank is not None and guide.position_bin_id is not None
+        )
+        bin_cap &= all(count <= CANDIDATES_PER_POSITION_BIN for count in counts.values())
+        has_bins |= bool(counts)
+    invariants = (
+        ("off_target", "SPECIFICITY_THRESHOLDS_PASSED", score_gates, "Selected guides meet CFD and MIT >=50"),
+        ("off_target", "EXACT_LOCUS_UNIQUE", exact_gates, "Selected guides have one exact genomic match"),
+        ("library", "CUT_SPACING_PASSED", spacing, "Selected cut sites are at least 20 bp apart within each gene"),
+        ("library", "LIBRARY_SPACERS_UNIQUE", unique, "Final library spacers are globally unique"),
+    )
     return QcDocument(
         task_id=task_id,
-        overall_status=summary.qc_status,
+        overall_status=summary.qc_status if score_gates and exact_gates and spacing and unique and bin_cap else "fail",
         checks=(
             QcCheck(
                 category="input",
@@ -668,12 +742,29 @@ def _qc_document(task_id: str, result: DesignResultDocument) -> QcDocument:
             QcCheck(
                 category="off_target",
                 status="pass" if result.off_target.status == "completed" else "not_run",
-                code="CRISPRITZ_CFD_COMPLETE" if result.off_target.status == "completed" else "CRISPRITZ_CFD_NOT_RUN",
-                title="Every assessed sequence completed CRISPRitz and CFD scoring"
+                code="CRISPRITZ_CFD_MIT_COMPLETE"
+                if result.off_target.status == "completed"
+                else "CRISPRITZ_CFD_NOT_RUN",
+                title="Every Stage A pool sequence completed CRISPRitz, CFD and MIT scoring"
                 if result.off_target.status == "completed"
                 else "No eligible sequence entered off-target assessment",
             ),
             *context_checks,
+            *(
+                QcCheck(
+                    category=category,
+                    status=("pass" if passed else "fail") if selected else "not_run",
+                    code=code,
+                    title=title,
+                )
+                for category, code, passed, title in invariants
+            ),
+            QcCheck(
+                category="guide",
+                status=("pass" if bin_cap else "fail") if has_bins else "not_run",
+                code="POSITION_BIN_CAP_PASSED",
+                title="Stage A position bins contain no more than two admitted candidates",
+            ),
             QcCheck(
                 category="library",
                 status=library_status,
@@ -738,6 +829,19 @@ def _write_outputs(
         "last_exon_fraction",
         "local_rank_score",
         "cfd_specificity_score",
+        "mit_specificity_score",
+        "mit_risk_sum",
+        "maximum_off_target_mit",
+        "candidate_pool_rank",
+        "position_bin_id",
+        "position_bin_start_bp",
+        "position_bin_end_bp",
+        "position_bin_rank",
+        "position_selection_round",
+        "pool_exclusion_reason",
+        "qc_passed",
+        "stage_b_bin_id",
+        "final_selection_phase",
         "exact_site_count",
         "maximum_off_target_cfd",
         "cfd_risk_sum",
@@ -834,6 +938,19 @@ def _evaluation_row(
         "last_exon_fraction": knockout.last_exon_fraction if knockout else "",
         "local_rank_score": candidate.local_rank_score,
         "cfd_specificity_score": (evaluation.specificity.cfd_specificity_score if evaluation.specificity else ""),
+        "mit_specificity_score": evaluation.specificity.mit_specificity_score if evaluation.specificity else "",
+        "mit_risk_sum": evaluation.specificity.mit_risk_sum if evaluation.specificity else "",
+        "maximum_off_target_mit": evaluation.specificity.maximum_off_target_mit if evaluation.specificity else "",
+        "candidate_pool_rank": candidate.shortlist_rank or "",
+        "position_bin_id": candidate.position_bin_id or "",
+        "position_bin_start_bp": candidate.position_bin_start_bp if candidate.position_bin_start_bp is not None else "",
+        "position_bin_end_bp": candidate.position_bin_end_bp if candidate.position_bin_end_bp is not None else "",
+        "position_bin_rank": candidate.position_bin_rank or "",
+        "position_selection_round": candidate.position_selection_round or "",
+        "pool_exclusion_reason": candidate.pool_exclusion_reason or "",
+        "qc_passed": evaluation.qc_passed if evaluation.qc_passed is not None else "",
+        "stage_b_bin_id": evaluation.stage_b_bin_id or "",
+        "final_selection_phase": evaluation.final_selection_phase or "",
         "exact_site_count": evaluation.specificity.exact_site_count if evaluation.specificity else "",
         "maximum_off_target_cfd": evaluation.specificity.maximum_off_target_cfd if evaluation.specificity else "",
         "cfd_risk_sum": evaluation.specificity.cfd_risk_sum if evaluation.specificity else "",

@@ -5,7 +5,7 @@ export type GeneResolveRequest = components['schemas']['GeneResolveRequest']
 export type GeneInput = components['schemas']['GeneResolveItem']
 type LocalRow = components['schemas']['GeneResolution']
 export type GeneRow = Omit<LocalRow, 'status'> & {
-  status: LocalRow['status'] | 'pending' | 'protein'
+  status: LocalRow['status'] | 'pending'
   source?: GeneInput['source']
   source_row?: number | null
 }
@@ -15,7 +15,7 @@ export interface GeneResolveResponse {
   results: GeneRow[]
   complete?: boolean
 }
-export interface GeneResolveProgress { phase: 'local' | 'protein'; completed: number; total: number }
+export interface GeneResolveProgress { phase: 'local'; completed: number; total: number }
 type Event = components['schemas']['GeneIdentifyEvent']
 
 export class GeneIdentificationError extends Error {
@@ -76,13 +76,10 @@ export async function resolveGenes(
             result.results[index] = { ...result.results[index], ...row }
           }
         } else if (event.type === 'complete') {
-          if (event.completed !== event.total || result.results.some(row => ['pending', 'protein'].includes(row.status))) throw new GeneIdentificationError('IDENTIFICATION_INCOMPLETE')
+          if (event.completed !== event.total || result.results.some(row => row.status === 'pending')) throw new GeneIdentificationError('IDENTIFICATION_INCOMPLETE')
           finished = true
           result.complete = true
         } else if (event.type !== 'progress') throw new GeneIdentificationError('INVALID_RESPONSE')
-        if (event.phase === 'protein') {
-          result.results = result.results.map(row => row.status === 'pending' ? { ...row, status: 'protein' } : row)
-        }
         scheduleUpdate()
       }
       onProgress?.({ phase: event.phase ?? 'local', completed: event.completed ?? 0, total: event.total })
@@ -103,7 +100,7 @@ export async function resolveGenes(
   } catch (error) {
     if (initialized) {
       result.complete = false
-      result.results = result.results.map(row => ['pending', 'protein'].includes(row.status)
+      result.results = result.results.map(row => row.status === 'pending'
         ? { ...row, status: 'error', lookup_error_code: 'IDENTIFICATION_INCOMPLETE' } : row)
       flush()
     }

@@ -33,7 +33,7 @@ def valid_payload() -> dict[str, object]:
         "preflight": {
             "id": "pfl_0123456789abcdef",
             "input_checksum": checksum,
-            "reference_release_id": "vivo-sgrna-reference-2026.09",
+            "reference_release_id": "contexttss-crispr-reference-2026.09",
             "expires_at": (datetime.now(UTC) + timedelta(minutes=30)).isoformat(),
         },
     }

@@ -83,7 +83,7 @@ function task(): DesignTaskSnapshot {
     assembly: 'GRCh38',
     mode: 'CRISPR-KO',
     target_count: 1,
-    algorithm_profile_id: 'vivo-sgrna-v2',
+    algorithm_profile_id: 'contexttss-crispr-v2',
     algorithm_profile_version: '0.2.0',
     reference_release_id: 'human-grch38-v1',
     created_at: '2026-09-03T00:00:00Z',

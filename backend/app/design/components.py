@@ -37,6 +37,7 @@ from app.design.offtarget import (
 )
 from app.design.profile import CANDIDATE_GENERATOR_ID, OFF_TARGET_ENGINE_ID, SELECTION_POLICY_ID, SPECIFICITY_MODEL_ID
 from app.design.registry import DesignModeDefinition
+from app.design.selection import select_library
 from app.design.tss import TssSite
 
 
@@ -124,6 +125,14 @@ class SelectionPolicy(Protocol):
         guides_per_gene: int,
         excluded_sequences: frozenset[str] = frozenset(),
     ) -> FinalSelection: ...
+
+    def select_library(
+        self,
+        candidate_sets: tuple[GuideCandidateSet | None, ...],
+        specificity_by_sequence: dict[str, GuideSpecificity],
+        *,
+        guides_per_gene: int,
+    ) -> tuple[FinalSelection, ...]: ...
 
 
 @dataclass(frozen=True)
@@ -253,6 +262,15 @@ class CfdSpecificityModel:
 @dataclass(frozen=True)
 class BalancedLibrarySelectionPolicy:
     id: str
+
+    def select_library(
+        self,
+        candidate_sets: tuple[GuideCandidateSet | None, ...],
+        specificity_by_sequence: dict[str, GuideSpecificity],
+        *,
+        guides_per_gene: int,
+    ) -> tuple[FinalSelection, ...]:
+        return select_library(candidate_sets, specificity_by_sequence, guides_per_gene=guides_per_gene)
 
     def select(
         self,

@@ -70,6 +70,10 @@ def candidate(candidate_id: str, sequence: str, local_score: float, position: in
         local_rank=1,
         shortlist_rank=1,
         off_target_status="pending",
+        position_bin_id=f"p1:{-50 + ((position - 40) // 20) * 20}:{-31 + ((position - 40) // 20) * 20}",
+        position_bin_start_bp=-50 + ((position - 40) // 20) * 20,
+        position_bin_end_bp=-31 + ((position - 40) // 20) * 20,
+        position_bin_rank=1,
     )
 
 
@@ -90,6 +94,7 @@ def specificity(
         maximum_off_target_cfd=0.0,
         top_off_targets=(),
         passed=exact_sites == 1,
+        mit_specificity_score=100,
     )
 
 
@@ -114,7 +119,8 @@ def test_cfd_scoring_and_target_summary_exclude_the_intended_site_from_risk(tmp_
     assert summary.exact_additional_loci == 1
     assert summary.cfd_risk_sum == 1.5
     assert summary.maximum_off_target_cfd == 0.5
-    assert summary.cfd_specificity_score == 99
+    assert summary.cfd_specificity_score == 40
+    assert summary.mit_specificity_score == pytest.approx(100 / 3)
     assert summary.passed is False
 
 

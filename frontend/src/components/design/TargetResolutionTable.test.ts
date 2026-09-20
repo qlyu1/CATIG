@@ -29,13 +29,13 @@ describe('gene resolution table', () => {
     const table = wrapper.getComponent(NDataTable)
     table.vm.$emit('update:page', 2)
     await wrapper.vm.$nextTick()
-    await wrapper.setProps({ results: rows(45).map((row, i) => ({ ...row, status: i === 0 ? 'error' : 'pending', lookup_error_code: i === 0 ? 'UNIPROT_UNAVAILABLE' : null })) })
+    await wrapper.setProps({ results: rows(45).map((row, i) => ({ ...row, status: i === 0 ? 'error' : 'pending', lookup_error_code: i === 0 ? 'GENE_REFERENCE_INVALID' : null })) })
     expect(table.props('pagination')).toMatchObject({ page: 2 })
     wrapper.getComponent(NRadioGroup).vm.$emit('update:value', 'query_failed')
     await wrapper.vm.$nextTick()
     expect(table.props('pagination')).toMatchObject({ page: 1 })
     expect(wrapper.findAll('tbody tr')).toHaveLength(1)
-    const retry = wrapper.findAllComponents(NButton).find(button => button.text().includes('重试蛋白查询'))!
+    const retry = wrapper.findAllComponents(NButton).find(button => button.text().includes('重试异常项'))!
     await retry.trigger('click')
     expect(wrapper.emitted('retry')).toHaveLength(1)
     await wrapper.setProps({ busy: true })
@@ -60,25 +60,25 @@ describe('gene resolution table', () => {
     expect(wrapper.findAll('tbody tr')).toHaveLength(2)
   })
 
-  it('separates unfinished and deleted entries from retryable failures without selection controls', async () => {
+  it('separates unfinished and unannotated entries from failures without selection controls', async () => {
     const wrapper = mount(TargetResolutionTable, {
       props: { results: [
-        { input_value: 'H2afy2', status: 'not_found', candidates: [], protein_lookup_issue: 'deleted' },
+        { input_value: 'H2afy2', status: 'not_found', candidates: [], mapping_issue: 'not_in_reference' },
         { input_value: 'P12883', status: 'error', candidates: [], lookup_error_code: 'IDENTIFICATION_INCOMPLETE' },
         { input_value: 'TP53', status: 'error', candidates: [], lookup_error_code: 'GENE_REFERENCE_INVALID' },
       ] },
       global: { plugins: [createI18n({ legacy: false, locale: 'zh-CN', messages: { 'zh-CN': zh } })] },
     })
     expect(wrapper.find('input[type="checkbox"]').exists()).toBe(false)
-    expect(wrapper.findAllComponents(NButton).some(button => button.text().includes('重试蛋白查询'))).toBe(false)
-    expect(wrapper.get('tbody').text()).toContain('条目已失效')
+    expect(wrapper.findAllComponents(NButton).some(button => button.text().includes('重试异常项'))).toBe(true)
+    expect(wrapper.get('tbody').text()).toContain('注释未收录')
     expect(wrapper.get('tbody').text()).toContain('未完成')
     expect(wrapper.get('tbody').text()).toContain('参考数据异常')
     wrapper.getComponent(NRadioGroup).vm.$emit('update:value', 'unidentified')
     await wrapper.vm.$nextTick()
-    expect(wrapper.getComponent(NDataTable).props('data')).toHaveLength(3)
+    expect(wrapper.getComponent(NDataTable).props('data')).toHaveLength(2)
     wrapper.getComponent(NRadioGroup).vm.$emit('update:value', 'query_failed')
     await wrapper.vm.$nextTick()
-    expect(wrapper.getComponent(NDataTable).props('data')).toHaveLength(0)
+    expect(wrapper.getComponent(NDataTable).props('data')).toHaveLength(1)
   })
 })

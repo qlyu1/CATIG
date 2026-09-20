@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { FilePlus, Home, Language, List, Login, Moon, Sun } from '@vicons/tabler'
+import { Book, FilePlus, Help, Home, Language, List, Login, Moon, Sun } from '@vicons/tabler'
 import { NButton, NIcon } from 'naive-ui'
 import { useI18n } from 'vue-i18n'
 
@@ -19,7 +19,7 @@ const appStore = useAppStore()
         :aria-label="t('common.productName')"
       >
         <LogoMark class="brand__mark" />
-        <span>{{ t('common.productName') }}</span>
+        <span class="brand__name">{{ t('common.productName') }}</span>
       </RouterLink>
 
       <nav
@@ -52,6 +52,24 @@ const appStore = useAppStore()
             <List />
           </NIcon>
           {{ t('navigation.tasks') }}
+        </RouterLink>
+        <RouterLink :to="{ name: 'methods' }">
+          <NIcon
+            class="app-header-icon"
+            :size="16"
+          >
+            <Book />
+          </NIcon>
+          {{ t('navigation.methods') }}
+        </RouterLink>
+        <RouterLink :to="{ name: 'help' }">
+          <NIcon
+            class="app-header-icon"
+            :size="16"
+          >
+            <Help />
+          </NIcon>
+          {{ t('navigation.help') }}
         </RouterLink>
       </nav>
 
@@ -125,19 +143,28 @@ const appStore = useAppStore()
 .app-header__inner {
   display: grid;
   grid-template-columns: 1fr auto 1fr;
+  column-gap: 1.5rem;
   align-items: center;
   height: 100%;
 }
 
 .brand {
   display: inline-flex;
-  gap: 0.7rem;
+  gap: 0.625rem;
   align-items: center;
   width: fit-content;
+  min-width: 0;
+  max-width: 100%;
   color: var(--text-strong);
-  font-weight: 700;
-  letter-spacing: -0.02em;
   text-decoration: none;
+}
+
+.brand__name {
+  font-size: 1.125rem;
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: -0.025em;
+  white-space: nowrap;
 }
 
 .brand__mark {
@@ -210,15 +237,35 @@ const appStore = useAppStore()
   background: var(--border-subtle);
 }
 
-@media (max-width: 720px) {
-  .app-header__inner { grid-template-columns: 1fr auto; }
-  .desktop-navigation { display: none; }
+@media (max-width: 1100px) {
+  .app-header { height: auto; }
+  .app-header__inner { grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: var(--header-height) auto; }
+  .desktop-navigation { grid-column: 1 / -1; grid-row: 2; justify-content: center; flex-wrap: wrap; gap: 0.6rem 1.5rem; padding-block: 0.25rem 0.9rem; }
+  .header-actions { grid-column: 2; grid-row: 1; }
 }
 
 @media (max-width: 540px) {
+  .app-header__inner { column-gap: 0.5rem; }
+  .brand { gap: 0.5rem; }
+  .brand__name { font-size: 0.875rem; letter-spacing: -0.02em; }
+  .brand__mark { width: 1.75rem; height: 1.75rem; }
   .header-actions { gap: 0.12rem; }
   .header-login { padding-inline: 0.4rem; }
   .header-control-label { display: none; }
   .header-divider { margin-inline: 0.05rem; }
+  .desktop-navigation { justify-content: space-between; gap: 0.5rem; }
+  .desktop-navigation a { font-size: 0.75rem; }
+  .desktop-navigation :deep(.app-header-icon) { display: none; }
+}
+
+@media (max-width: 380px) {
+  .header-login span { display: none; }
+}
+
+@media (max-width: 360px) {
+  .app-header__inner { column-gap: 0.25rem; }
+  .brand { gap: 0.375rem; }
+  .brand__name { font-size: 0.8125rem; }
+  .brand__mark { width: 1.5rem; height: 1.5rem; }
 }
 </style>

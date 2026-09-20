@@ -15,7 +15,7 @@ const emit = defineEmits<{
 }>()
 
 const { t } = useI18n()
-const fallbackHelpId = useId()
+const alternativeTssHelpId = useId()
 const dataSourceOptions = computed<Array<{ label: string; value: ExpressionDataSource }>>(() => [
   { label: t('design.strategy.dataSources.FANTOM5'), value: 'FANTOM5' },
   { label: t('design.strategy.dataSources.custom'), value: 'custom' },
@@ -41,31 +41,20 @@ const dataSourceOptions = computed<Array<{ label: string; value: ExpressionDataS
           />
         </NFormItem>
 
-        <div
-          v-if="props.model.tssPolicy !== 'user_defined_tss'"
-          class="switch-field"
-        >
-          <div>
-            <strong>{{ t('tss.allowFallback') }}</strong>
-            <span :id="fallbackHelpId">{{ t('tss.fallbackHelp') }}</span>
-          </div>
-          <NSwitch
-            :value="props.model.allowTssFallback"
-            :aria-label="t('tss.allowFallback')"
-            :aria-describedby="fallbackHelpId"
-            @update:value="emit('update', { allowTssFallback: $event })"
-          />
-        </div>
-
         <div class="switch-field">
-          <div>
-            <strong>{{ $t('design.strategy.includeAlternativeTss') }}</strong>
-            <span>{{ $t('design.strategy.includeAlternativeTssHelp') }}</span>
-          </div>
+          <strong class="switch-field__title">{{ $t('design.strategy.includeAlternativeTss') }}</strong>
           <NSwitch
             :value="props.model.includeAlternativeTss"
+            :aria-label="$t('design.strategy.includeAlternativeTss')"
+            :aria-describedby="alternativeTssHelpId"
             @update:value="emit('update', { includeAlternativeTss: $event })"
           />
+          <p
+            :id="alternativeTssHelpId"
+            class="switch-field__help"
+          >
+            {{ $t('design.strategy.includeAlternativeTssHelp') }}
+          </p>
         </div>
 
         <NFormItem

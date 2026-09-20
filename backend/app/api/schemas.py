@@ -148,10 +148,9 @@ class GeneResolution(ApiModel):
     input_value: str
     status: GeneResolutionStatus
     candidates: list[ResolvedTarget]
-    protein_lookup_issue: Literal[
-        "unavailable", "species_mismatch", "no_gene_names", "deleted", "inactive",
-        "invalid_response", "request_rejected",
-    ] | None = None
+    mapping_issue: Literal["not_in_reference", "unsupported_identifier"] | None = None
+    mapped_symbols: list[str] = Field(default_factory=list)
+    matched_by: list[str] = Field(default_factory=list)
     lookup_error_code: str | None = None
 
 
@@ -164,7 +163,7 @@ class GeneIdentifyEvent(ApiModel):
     type: Literal["inputs", "results", "progress", "complete", "error"]
     total: int = Field(ge=0)
     completed: int = Field(default=0, ge=0)
-    phase: Literal["local", "protein"] = "local"
+    phase: Literal["local"] = "local"
     items: list[GeneResolveItem] | None = None
     updates: list[GeneIdentifyUpdate] | None = None
     code: str | None = None

@@ -10,6 +10,8 @@ import time
 from collections.abc import Sequence
 from pathlib import Path
 
+from app.design.profile import PROFILE_ID
+
 
 def _directory_size(path: Path) -> int:
     return sum(item.stat().st_size for item in path.rglob("*") if item.is_file())
@@ -82,7 +84,7 @@ def run_benchmark(
         )
     return {
         "schema_version": "1.0",
-        "pipeline": "vivo-sgrna-v2",
+        "pipeline": PROFILE_ID,
         "reference_release": reference_release,
         "runs": measurements,
         "child_max_rss_bytes": _max_rss(),

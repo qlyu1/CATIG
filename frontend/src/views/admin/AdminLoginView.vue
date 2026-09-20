@@ -57,7 +57,7 @@ async function submit(): Promise<void> {
           @submit.prevent="submit"
         >
           <header>
-            <span>Vivo-sgRNA Admin</span>
+            <span>{{ t('common.productName') }} Admin</span>
             <h2>{{ t('admin.login.title') }}</h2>
           </header>
 

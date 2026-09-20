@@ -87,6 +87,7 @@ def test_pipeline_outputs_are_byte_reproducible(
                 mismatch_site_counts=(1, 0, 0, 0),
                 cfd_risk_sum=0.0,
                 cfd_specificity_score=100,
+                mit_specificity_score=100,
                 maximum_off_target_cfd=0.0,
                 top_off_targets=(),
                 passed=True,
@@ -101,14 +102,14 @@ def test_pipeline_outputs_are_byte_reproducible(
     first = run_design_pipeline(
         specification,
         task_id="tsk_reproducibility",
-        reference_release_id="vivo-sgrna-reference-2026.09",
+        reference_release_id="contexttss-crispr-reference-2026.09",
         resources=resources,
         output_directory=tmp_path / "first",
     )
     second = run_design_pipeline(
         specification,
         task_id="tsk_reproducibility",
-        reference_release_id="vivo-sgrna-reference-2026.09",
+        reference_release_id="contexttss-crispr-reference-2026.09",
         resources=resources,
         output_directory=tmp_path / "second",
     )

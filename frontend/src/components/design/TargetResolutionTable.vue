@@ -5,7 +5,7 @@ import { NButton, NDataTable, NRadioButton, NRadioGroup, NTag, NTooltip } from '
 import type { DataTableColumns } from 'naive-ui'
 import { useI18n } from 'vue-i18n'
 import type { GeneResolveResponse } from '@/types/design'
-import { isIdentifiedGene, isProteinQueryFailure, isUnfinishedGene } from '@/utils/geneResolution'
+import { isIdentifiedGene, isLookupFailure, isUnfinishedGene } from '@/utils/geneResolution'
 
 type Row = DeepReadonly<GeneResolveResponse['results'][number]>
 const props = defineProps<{ results: readonly Row[]; busy?: boolean }>()
@@ -17,7 +17,7 @@ const filter = ref<'all' | 'resolved' | 'unidentified' | 'query_failed'>('all')
 const focusedStatus = ref<string | null>(null)
 const hoveredStatus = ref<string | null>(null)
 watch(filter, () => { page.value = 1 })
-const category = (row: Row) => isIdentifiedGene(row) ? 'resolved' : isProteinQueryFailure(row) ? 'query_failed' : 'unidentified'
+const category = (row: Row) => isIdentifiedGene(row) ? 'resolved' : isLookupFailure(row) ? 'query_failed' : 'unidentified'
 const data = computed(() => props.results.filter(row => filter.value === 'all' || category(row) === filter.value))
 const counts = computed(() => {
   const result = { all: props.results.length, resolved: 0, unidentified: 0, query_failed: 0 }
@@ -33,19 +33,19 @@ const pagination = computed(() => ({
 const matched = (row: Row) => row.status === 'resolved' && row.candidates.length === 1 ? row.candidates[0] : undefined
 const columns = computed<DataTableColumns<Row>>(() => [
   { title: t('design.targets.tableInput'), key: 'input_value', width: 190, ellipsis: { tooltip: true } },
-  { title: t('design.targets.tableGene'), key: 'gene', width: 140, render: row => matched(row)?.gene_symbol ?? '—' },
+  { title: t('design.targets.tableGene'), key: 'gene', width: 140, ellipsis: { tooltip: true },
+    render: row => row.mapped_symbols?.join(', ') || matched(row)?.gene_symbol || '—' },
   { title: 'Ensembl gene ID', key: 'gene_id', width: 220,
     render: row => matched(row) ? h('code', { class: 'matched-gene-id' }, matched(row)!.gene_id) : '—' },
   { title: t('design.targets.tableStatus'), key: 'status', minWidth: 140, render: row => {
-    const issue = row.protein_lookup_issue
-    const waiting = row.status === 'pending' || row.status === 'protein'
+    const issue = row.mapping_issue
+    const waiting = row.status === 'pending'
     const type = waiting ? 'info' : issue || row.status === 'ambiguous' ? 'warning' : row.status === 'resolved' ? 'success' : 'error'
     const unfinished = !waiting && isUnfinishedGene(row)
-    const label = isProteinQueryFailure(row) ? 'design.targets.lookupFailed'
-      : unfinished ? 'design.targets.unfinished'
-      : issue === 'deleted' || issue === 'inactive' ? 'design.targets.inactive'
-      : row.status === 'error' && !issue ? 'design.targets.referenceError' : `design.targets.status.${row.status}`
-    const explanation = waiting ? null : unfinished ? 'design.targets.unfinishedHelp' : issue ? `design.targets.proteinIssues.${issue}`
+    const label = unfinished ? 'design.targets.unfinished'
+      : issue === 'not_in_reference' ? 'design.targets.notInReference'
+      : row.status === 'error' ? 'design.targets.referenceError' : `design.targets.status.${row.status}`
+    const explanation = waiting ? null : unfinished ? 'design.targets.unfinishedHelp' : issue ? `design.targets.mappingIssues.${issue}`
       : row.status === 'error' ? 'design.targets.localLookupFailed'
       : row.status === 'ambiguous' ? 'design.targets.ambiguousHelp'
         : row.status !== 'resolved' ? 'design.targets.editToResolve' : null
@@ -123,7 +123,7 @@ const columns = computed<DataTableColumns<Row>>(() => [
 .target-resolution-table { margin-top: 1.4rem; min-width: 0; }
 .resolution-heading { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 0.5rem 1rem; margin-bottom: 0.75rem; }
 .resolution-heading h2 { margin: 0; }
-.resolution-toolbar { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; min-width: 0; gap: 0.75rem; margin-left: auto; font-variant-numeric: tabular-nums; }
+.resolution-toolbar { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; min-width: 0; gap: var(--gap-controls); margin-left: auto; font-variant-numeric: tabular-nums; }
 .resolution-toolbar :deep(.n-radio-group) { display: flex; flex-wrap: wrap; max-width: 100%; }
 h2 { margin: 0 0 0.75rem; color: var(--text-strong); font-size: 0.9rem; font-weight: 650; }
 :deep(.matched-gene-id) { font-size: 0.76rem; overflow-wrap: anywhere; }

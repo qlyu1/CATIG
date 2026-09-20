@@ -3,6 +3,7 @@ import { useTimeoutFn } from '@vueuse/core'
 import { getApiErrorCode } from '@/api/http'
 import { exportResultCsv, getResultGene, getResultGenes } from '@/services/tasks'
 import type { GeneDesignResult, GeneResultPage, GeneResultRow, ResultGeneStatus } from '@/services/tasks'
+import { poolGuides } from '@/utils/guideEvidence'
 
 export function useResultBrowser(identity: () => { taskId: string; token: string }) {
   const query = ref('')
@@ -16,6 +17,7 @@ export function useResultBrowser(identity: () => { taskId: string; token: string
   const loading = ref(false)
   const error = ref<string | null>(null)
   const activeGene = shallowRef<GeneResultRow | null>(null)
+  const emptyGene = shallowRef<GeneResultRow | null>(null)
   const detail = shallowRef<GeneDesignResult | null>(null)
   const detailLoading = ref(false)
   const detailError = ref<string | null>(null)
@@ -52,6 +54,7 @@ export function useResultBrowser(identity: () => { taskId: string; token: string
   function closeDetail() {
     detailController?.abort()
     activeGene.value = null
+    emptyGene.value = null
     detail.value = null
     detailError.value = null
     detailLoading.value = false
@@ -59,15 +62,24 @@ export function useResultBrowser(identity: () => { taskId: string; token: string
 
   async function openGene(row: GeneResultRow) {
     closeDetail()
+    if (row.status === 'skipped') {
+      emptyGene.value = row
+      return
+    }
     activeGene.value = row
-    if (row.status === 'skipped') return
     const controller = new AbortController()
     detailController = controller
     const { taskId, token } = identity()
     detailLoading.value = true
     try {
       const result = await getResultGene(taskId, token, row.gene_id, controller.signal)
-      if (valid(controller, taskId, token)) detail.value = result
+      if (!valid(controller, taskId, token)) return
+      if (poolGuides(result).length === 0) {
+        emptyGene.value = { ...row, reason: result.failure_code || row.reason || null }
+        activeGene.value = null
+      } else {
+        detail.value = result
+      }
     } catch (cause) {
       if (valid(controller, taskId, token)) detailError.value = getApiErrorCode(cause)
     } finally {
@@ -119,6 +131,6 @@ export function useResultBrowser(identity: () => { taskId: string; token: string
     disposed = true
     listController?.abort(); detailController?.abort(); exportController?.abort()
   })
-  return { query, status, page, pageSize, data, loading, error, activeGene, detail, detailLoading, detailError,
+  return { query, status, page, pageSize, data, loading, error, activeGene, emptyGene, detail, detailLoading, detailError,
     exporting, exportError, load, openGene, closeDetail, download, resetFilters, showGenes }
 }

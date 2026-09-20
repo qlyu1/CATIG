@@ -1,5 +1,5 @@
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
-import { NDropdown, NInput, NPagination, NSelect } from 'naive-ui'
+import { NButton, NDrawer, NDropdown, NInput, NModal, NPagination, NSelect } from 'naive-ui'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createI18n } from 'vue-i18n'
 import en from '@/i18n/locales/en-US'
@@ -7,6 +7,7 @@ import zh from '@/i18n/locales/zh-CN'
 import type { DesignTaskSnapshot, GeneDesignResult, GeneResultRow, QcDocument, ResultOverview } from '@/services/tasks'
 import TaskResultsPanel from './TaskResultsPanel.vue'
 import TaskQcPanel from './TaskQcPanel.vue'
+import { evidenceGene } from '@/test/guideEvidence'
 
 const api = vi.hoisted(() => ({ getResultGenes: vi.fn(), getResultGene: vi.fn(), exportResultCsv: vi.fn() }))
 vi.mock('@/services/tasks', () => api)
@@ -45,6 +46,9 @@ describe.each(['zh-CN', 'en-US'] as const)('Result browser (%s)', locale => {
     expect(wrapper.text()).toContain('ACGTACGTACGTACGTACGT')
     expect(wrapper.text()).toContain(locale === 'zh-CN' ? '通过筛选的 Guide 数量不足' : 'Fewer eligible guides than requested')
     expect(wrapper.findAll('.n-tabs-tab')).toHaveLength(3)
+    expect(wrapper.get('.n-tabs-nav__suffix button').text()).toBe(locale === 'zh-CN' ? '导出结果' : 'Export results')
+    expect(wrapper.getComponent(NDropdown).props('options').filter(option => option.type !== 'divider').map(option => option.key))
+      .toEqual(['genes', 'guides', 'backups', 'archive'])
     expect(wrapper.find('.files-panel').exists()).toBe(false)
     expect(api.getResultGene).not.toHaveBeenCalled()
     wrapper.getComponent(NPagination).vm.$emit('update:page', 2)
@@ -112,19 +116,69 @@ describe.each(['zh-CN', 'en-US'] as const)('Result browser (%s)', locale => {
     expect(api.getResultGene).not.toHaveBeenCalled()
     expect(api.exportResultCsv).not.toHaveBeenCalled()
   })
-  it('opens skipped reasons without asking for candidate data', async () => {
+  it('shows skipped reasons in a dialog without opening a drawer or querying candidate data', async () => {
     api.getResultGenes.mockResolvedValue({ items: [{ ...row, status: 'skipped', reason: 'NO_ACTIVE_TSS', spacer_20nt: null }], total: 1, page: 1, page_size: 20 })
     const wrapper = setup()
     await flushPromises()
     await wrapper.get('.result-gene button').trigger('click')
     await flushPromises()
     expect(api.getResultGene).not.toHaveBeenCalled()
-    expect(document.body.textContent).toContain(locale === 'zh-CN' ? '未进入候选计算' : 'did not enter candidate generation')
+    expect(wrapper.getComponent(NDrawer).props('show')).toBe(false)
+    expect(wrapper.getComponent(NModal).props('show')).toBe(true)
+    expect(document.querySelector('.gene-empty-notice')!.textContent).toContain((locale === 'zh-CN' ? zh : en).design.strategy.findings.NO_ACTIVE_TSS.title)
+    wrapper.getComponent(NModal).vm.$emit('positive-click')
+    await flushPromises()
+    expect(wrapper.getComponent(NModal).props('show')).toBe(false)
+  })
+  it('waits for candidate data before opening either surface and shows empty results in a dialog', async () => {
+    let resolve!: (value: GeneDesignResult) => void
+    api.getResultGene.mockReturnValueOnce(new Promise<GeneDesignResult>(done => { resolve = done }))
+    const wrapper = setup()
+    await flushPromises()
+    await wrapper.get('.result-gene button').trigger('click')
+    expect(wrapper.getComponent(NDrawer).props('show')).toBe(false)
+    expect(wrapper.getComponent(NModal).props('show')).toBe(false)
+    expect(wrapper.findAllComponents(NButton).some(button => button.props('loading'))).toBe(true)
+    resolve({ ...evidenceGene(0), status: 'failed', failure_code: 'NO_ACTIVE_TSS' })
+    await flushPromises()
+    expect(wrapper.getComponent(NDrawer).props('show')).toBe(false)
+    expect(wrapper.getComponent(NModal).props('show')).toBe(true)
+    expect(document.querySelector('.gene-empty-notice')!.textContent).toContain((locale === 'zh-CN' ? zh : en).design.strategy.findings.NO_ACTIVE_TSS.title)
+  })
+  it('keeps failed candidates available in the drawer when no guide was selected', async () => {
+    const detail = evidenceGene(3)
+    detail.status = 'failed'
+    detail.selected_guide_count = 0
+    detail.guides.forEach(guide => { guide.decision = 'rejected'; guide.qc_passed = false; guide.final_selection_phase = null })
+    api.getResultGenes.mockResolvedValue({ items: [{ ...row, status: 'failed', selected_guide_count: 0 }], total: 1, page: 1, page_size: 20 })
+    api.getResultGene.mockResolvedValue(detail)
+    const wrapper = setup()
+    await flushPromises()
+    await wrapper.get('.result-gene button').trigger('click')
+    await flushPromises()
+    expect(wrapper.getComponent(NDrawer).props('show')).toBe(true)
+    expect(wrapper.getComponent(NModal).props('show')).toBe(false)
+    expect(document.querySelectorAll('tr[data-guide-id]')).toHaveLength(3)
+  })
+  it('keeps request errors distinct from empty scientific results and allows retry', async () => {
+    api.getResultGene.mockRejectedValueOnce(new Error('network'))
+    const wrapper = setup()
+    await flushPromises()
+    await wrapper.get('.result-gene button').trigger('click')
+    await flushPromises()
+    expect(wrapper.getComponent(NDrawer).props('show')).toBe(true)
+    expect(wrapper.getComponent(NModal).props('show')).toBe(false)
+    expect(document.querySelector('.gene-detail-body')!.textContent).toContain('UNEXPECTED_ERROR')
+    api.getResultGene.mockResolvedValueOnce(evidenceGene(3))
+    ;(document.querySelector('.gene-detail-body .error-action button') as HTMLButtonElement).click()
+    await flushPromises()
+    expect(document.querySelectorAll('tr[data-guide-id]')).toHaveLength(3)
   })
   it('shows labelled guide controls in the drawer and switches the visible sequences without refetching', async () => {
     const guide = { id: 'g1', sequence: 'ACGTACGTACGTACGTACGT', pam: 'AGG', contig: 'chr1',
       strand: '+', protospacer_start_0based: 10, gc_fraction: 0.5, decision: 'selected', selection_rank: 1,
-      targeting_context: { kind: 'tss', relative_to_tss_bp: -20 } }
+      shortlist_rank: 1, qc_passed: true, reason_codes: [],
+      targeting_context: { kind: 'tss', tss_peak_id: 'p1', relative_to_tss_bp: -20, window_class: 'standard' } }
     api.getResultGene.mockResolvedValue({ gene_id: row.gene_id, gene_symbol: row.gene_symbol,
       target_evidence: { kind: 'tss', selected_peaks: [] },
       guides: [guide, { ...guide, id: 'g2', sequence: 'TTTTACGTACGTACGTACGT', decision: 'backup', selection_rank: null, backup_rank: 1 }],
@@ -140,12 +194,12 @@ describe.each(['zh-CN', 'en-US'] as const)('Result browser (%s)', locale => {
     expect(toolbar.parentElement?.nextElementSibling?.classList.contains('guide-table-wrap')).toBe(true)
     expect(document.querySelector('.gene-detail-identifiers')!.textContent).toContain('P12883')
     expect(document.querySelector('.gene-detail-body > .gene-input')).toBeNull()
-    expect(group.textContent).toContain(locale === 'zh-CN' ? '入选序列' : 'Selected guides')
-    expect(group.textContent).toContain(locale === 'zh-CN' ? '备用序列' : 'Backup guides')
-    expect([...group.querySelectorAll('.guide-selection-count')].map(el => el.textContent)).toEqual(['1', '1'])
+    expect(group.textContent).toContain(locale === 'zh-CN' ? '全部' : 'All')
+    expect(group.textContent).toContain(locale === 'zh-CN' ? '通过未入选' : 'Passed, not selected')
+    expect([...group.querySelectorAll('.guide-selection-count')].map(el => el.textContent)).toEqual(['2', '1', '1', '0'])
     expect(document.querySelector('.guide-table-wrap')!.textContent).toContain(guide.sequence)
     const radios = group.querySelectorAll<HTMLInputElement>('input[type="radio"]')
-    radios[1]!.click()
+    radios[2]!.click()
     await flushPromises()
     expect(document.querySelector('.guide-table-wrap')!.textContent).toContain('TTTTACGTACGTACGTACGT')
     expect(document.querySelector('.guide-table-wrap')!.textContent).not.toContain(guide.sequence)

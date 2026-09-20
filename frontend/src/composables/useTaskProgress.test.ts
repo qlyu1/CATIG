@@ -12,7 +12,7 @@ const details: NonNullable<DesignTaskSnapshot['progress_details']> = {
 const task: DesignTaskSnapshot = {
   id: 'tsk_progress_test', status: 'running', stage: 'off_target', progress: .45,
   project_name: 'Library', species: 'human', assembly: 'GRCh38', mode: 'CRISPRi',
-  target_count: 32, skipped_target_count: 2, algorithm_profile_id: 'vivo-sgrna-v2',
+  target_count: 32, skipped_target_count: 2, algorithm_profile_id: 'contexttss-crispr-v2',
   algorithm_profile_version: '0.2.0', reference_release_id: 'test',
   created_at: '2026-09-14T00:00:00Z', updated_at: '2026-09-14T00:01:00Z', progress_details: details,
 }

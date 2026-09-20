@@ -43,7 +43,7 @@ def documents(count=1):
     } for i in range(count)]
     result = DesignResultDocument.model_validate({
         'task_id': 'tsk_0123456789abcdef', 'scientific_status': 'partial',
-        'algorithm_profile_id': 'vivo-sgrna-v2', 'algorithm_profile_version': '0.6.0', 'reference_release_id': 'test-release',
+        'algorithm_profile_id': 'contexttss-crispr-v2', 'algorithm_profile_version': '0.6.0', 'reference_release_id': 'test-release',
         'summary': {'target_count': count, 'designed_target_count': 0, 'partial_target_count': count,
                     'failed_target_count': 0, 'candidate_count': count * 3, 'shortlist_count': count * 2,
                     'selected_guide_count': count, 'coverage_fraction': 1, 'qc_status': 'review'},
@@ -122,3 +122,30 @@ def test_cached_integrity_verification_detects_modified_artifact(tmp_path):
     with pytest.raises(TaskServiceError) as empty:
         get_result_index(tmp_path, task, [])
     assert empty.value.code == 'TASK_RESULT_NOT_READY'
+
+
+def test_pool_qc_failures_are_in_drawer_but_not_selected_or_backup_exports(tmp_path):
+    specification, result = documents()
+    original = result.genes[0]
+    guides = tuple(g.model_copy(update={'shortlist_rank': rank})
+                   for rank, g in enumerate(original.guides, 1))
+    extra = guides[0].model_copy(update={'id': 'eligible', 'decision': 'eligible', 'backup_rank': None,
+                                        'qc_passed': True, 'shortlist_rank': 4})
+    outside = guides[0].model_copy(update={'id': 'outside', 'decision': 'not_assessed', 'backup_rank': None,
+                                          'shortlist_rank': None})
+    gene = original.model_copy(update={'guides': (*guides, extra, outside),
+                                       'position_windows': {'standard': (-50, 300)}})
+    result = result.model_copy(update={'genes': (gene,)})
+    index = tmp_path / 'index.sqlite3'
+    write_result_index(index, specification, result)
+    detail = read_gene_detail(index, gene.gene_id)
+    assert {g.id for g in detail.guides} == {'guide_first', 'backup', 'rejected', 'eligible'}
+    assert detail.position_windows == {'standard': (-50, 300)}
+    assert next(g for g in detail.guides if g.id == 'eligible').qc_passed is True
+    for include_backups in (False, True):
+        output = tmp_path / f'details-{include_backups}.csv'
+        write_result_csv(index, output, kind='guides', include_backups=include_backups)
+        with output.open(encoding='utf-8-sig') as stream:
+            rows = list(csv.DictReader(stream))
+        assert {row['guide_id'] for row in rows} == ({'guide_first', 'backup'} if include_backups else {'guide_first'})
+        assert all(row['mit_specificity_score'] == '' for row in rows)

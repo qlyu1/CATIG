@@ -30,6 +30,9 @@ def make_runtime(root: Path) -> None:
 def test_backup_restore_includes_task_files_and_preserves_previous_runtime(tmp_path: Path) -> None:
     runtime = tmp_path / "source"
     make_runtime(runtime)
+    pending = runtime / "task-deletions" / "tsk_pending0123456789"
+    pending.parent.mkdir()
+    pending.touch()
     archive = tmp_path / "backup.tar.gz"
     subprocess.run(
         [
@@ -50,6 +53,7 @@ def test_backup_restore_includes_task_files_and_preserves_previous_runtime(tmp_p
     previous = restore.restore_runtime(archive, target, replace=True)
     assert previous is not None and (previous / "old-marker").read_text() == "preserve"
     assert (target / "tasks/task-test/results.tsv").read_text() == "guide\tscore\nACGT\t1\n"
+    assert (target / "task-deletions" / pending.name).is_file()
     with sqlite3.connect(target / "app.db") as connection:
         assert connection.execute("SELECT id FROM example").fetchone() == (1,)
 

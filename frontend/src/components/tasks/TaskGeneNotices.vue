@@ -40,7 +40,7 @@ const notices = computed(() => {
     v-if="notices.length"
     type="warning"
     :bordered="false"
-    :title="t('resultBrowser.noticesTitle')"
+    :theme-overrides="{ padding: '0.65rem 0.85rem', iconSize: '18px', iconMargin: '0.7rem 0.65rem 0 0.85rem' }"
     class="gene-notices"
   >
     <ul class="notice-list">
@@ -50,22 +50,22 @@ const notices = computed(() => {
       >
         <div class="notice-heading">
           <span class="notice-title">{{ notice.title }}</span>
-          <code class="notice-code">{{ notice.code }}</code>
+          <p v-if="notice.description">
+            {{ notice.description }}
+          </p>
         </div>
-        <p v-if="notice.description">
-          {{ notice.description }}
-        </p>
+        <code class="notice-code">{{ notice.code }}</code>
       </li>
     </ul>
   </NAlert>
 </template>
 
 <style scoped>
-.gene-notices { font-size: 0.78rem; }
-.gene-notices :deep(.n-alert__title) { font-size: 0.85rem; font-weight: 600; }
-.notice-list { display: grid; gap: 0.7rem; list-style: none; margin: 0; padding: 0; }
-.notice-heading { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.25rem 0.6rem; }
-.notice-title { color: var(--text-strong); font-weight: 550; line-height: 1.6; overflow-wrap: anywhere; }
-.notice-code { max-width: 100%; padding: 0.1rem 0.35rem; border-radius: var(--radius-control-small); background: color-mix(in srgb, var(--text-muted) 7%, transparent); color: var(--text-muted); font-size: 0.66rem; line-height: 1.5; overflow-wrap: anywhere; white-space: normal; }
-.notice-list p { margin: 0.2rem 0 0; color: var(--text-muted); font-size: 0.75rem; line-height: 1.65; overflow-wrap: anywhere; }
+.gene-notices { font-size: 0.75rem; }
+.notice-list { display: grid; gap: 0.55rem; list-style: none; margin: 0; padding: 0; }
+.notice-list li { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0.3rem 1rem; }
+.notice-heading { display: flex; flex: 1 1 24rem; flex-wrap: wrap; align-items: baseline; gap: 0.15rem 0.65rem; min-width: 0; }
+.notice-title { color: var(--text-strong); font-weight: 500; line-height: 1.6; overflow-wrap: anywhere; }
+.notice-code { max-width: 100%; color: var(--text-muted); font-size: 0.66rem; line-height: 1.5; overflow-wrap: anywhere; white-space: normal; }
+.notice-list p { margin: 0; color: var(--text-muted); font-size: 0.72rem; line-height: 1.65; overflow-wrap: anywhere; }
 </style>

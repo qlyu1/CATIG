@@ -25,7 +25,7 @@ async def test_health_and_capabilities(client: AsyncClient) -> None:
     assert ready.json()["checks"][0] == {"name": "database", "status": "pass"}
     assert capabilities.status_code == 200
     assert capabilities.json()["limits"]["max_targets"] is None
-    assert capabilities.json()["reference_release_id"] == "vivo-sgrna-reference-2026.09"
+    assert capabilities.json()["reference_release_id"] == "contexttss-crispr-reference-2026.09"
     assert [item["id"] for item in capabilities.json()["design_modes"]] == [
         "CRISPRi",
         "CRISPRa",

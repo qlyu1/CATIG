@@ -16,6 +16,51 @@ IDEMPOTENCY_KEY = "submission_0123456789abcdef0123456789abcdef"
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize('mode', ['CRISPRi', 'CRISPRa'])
+async def test_mixed_low_activity_and_missing_annotation_have_distinct_submission_outcomes(
+    client, reference_data_dir, mode,
+):
+    import sqlite3
+
+    from app.resources import ReferenceRegistry
+    from tests.test_tss import install_catalog
+
+    database = ReferenceRegistry(reference_data_dir).file_for('annotation.gencode', 'query_database')
+    install_catalog(database)
+    with sqlite3.connect(database) as connection:
+        connection.execute("UPDATE transcript_tss SET gene_id='ENSG00000141510' WHERE species='human'")
+    specification = valid_payload()
+    specification['experiment']['mode'] = mode
+    specification['strategy'].update(minimum_tpm=10000.0, allow_tss_fallback=True)
+    specification['targets'].append({
+        **specification['targets'][0], 'gene_id': 'ENSG00000141510', 'gene_symbol': 'TP53', 'input_value': 'TP53',
+    })
+    response = await client.post('/api/v1/preflights', json={
+        key: specification[key] for key in ('organism', 'experiment', 'targets', 'strategy')
+    })
+    assert response.status_code == 201
+    check = response.json()
+    assert check['blocker_count'] == 0
+    inactive, missing = check['targets']
+    assert inactive['issue_code'] == 'NO_ACTIVE_TSS'
+    assert inactive['fallback_reason'] is None and inactive['source'] is None
+    assert missing['readiness'] == 'ready' and missing['source'] == 'mane_select'
+    assert missing['fallback_reason'] == 'FANTOM_ANNOTATION_MISSING'
+    assert check['skipped_targets'] == [{
+        'gene_id': 'ENSG00000092054', 'gene_symbol': 'MYH7', 'issue_code': 'NO_ACTIVE_TSS',
+    }]
+    assert set(check['required_warning_codes']) == {'TARGETS_SKIPPED', 'GENERIC_TSS_FALLBACK'}
+    specification.update(
+        preflight=check['preflight'], skipped_targets=check['skipped_targets'],
+        acknowledged_warnings=check['required_warning_codes'], targets=specification['targets'][1:],
+    )
+    accepted = await client.post(
+        '/api/v1/design-tasks', json=specification, headers={'Idempotency-Key': IDEMPOTENCY_KEY},
+    )
+    assert accepted.status_code == 202
+
+
+@pytest.mark.asyncio
 @pytest.mark.parametrize('mode', ['CRISPRi', 'CRISPR-KO'])
 async def test_preflight_skips_gene_failures_and_binds_the_execution_list(client, migrated_database_url, mode):
     specification = valid_payload()
@@ -68,7 +113,9 @@ async def test_preflight_skips_gene_failures_and_binds_the_execution_list(client
             task = await session.scalar(select(DesignTaskRecord).where(
                 DesignTaskRecord.public_id == accepted.json()['task']['id'],
             ))
-            assert task.specification['targets'] == DesignSpecification.model_validate(specification).model_dump(mode='json')['targets']
+            assert task.specification['targets'] == (
+                DesignSpecification.model_validate(specification).model_dump(mode='json')['targets']
+            )
             assert task.specification['skipped_targets'] == check['skipped_targets']
     finally:
         await database.close()
@@ -86,14 +133,18 @@ async def test_all_genes_skipped_cannot_create_an_empty_task(client):
     assert check['blocker_count'] == 1 and len(check['skipped_targets']) == 1
     assert any(finding['code'] == 'NO_READY_TARGETS' for finding in check['findings'])
     specification.update(preflight=check['preflight'], acknowledged_warnings=check['required_warning_codes'])
-    rejected = await client.post('/api/v1/design-tasks', json=specification, headers={'Idempotency-Key': IDEMPOTENCY_KEY})
+    rejected = await client.post(
+        '/api/v1/design-tasks', json=specification, headers={'Idempotency-Key': IDEMPOTENCY_KEY},
+    )
     assert rejected.status_code == 409 and rejected.json()['code'] == 'PREFLIGHT_BLOCKED'
 
 
 @pytest.mark.asyncio
 async def test_missing_generic_resources_block_even_with_other_ready_genes(client):
     specification = valid_payload()
-    specification['targets'].append({**specification['targets'][0], 'gene_id': 'ENSG00000999999', 'gene_symbol': 'NO_EVIDENCE'})
+    specification['targets'].append({
+        **specification['targets'][0], 'gene_id': 'ENSG00000999999', 'gene_symbol': 'NO_EVIDENCE',
+    })
     response = await client.post('/api/v1/preflights', json={
         key: specification[key] for key in ('organism', 'experiment', 'targets', 'strategy')
     })
@@ -107,7 +158,9 @@ async def test_missing_generic_resources_block_even_with_other_ready_genes(clien
 async def test_preflight_does_not_accept_client_fabricated_skips(client):
     specification = valid_payload()
     request = {key: specification[key] for key in ('organism', 'experiment', 'targets', 'strategy')}
-    request['skipped_targets'] = [{'gene_id': 'ENSG00000999999', 'gene_symbol': 'NO_EVIDENCE', 'issue_code': 'NO_ACTIVE_TSS'}]
+    request['skipped_targets'] = [{
+        'gene_id': 'ENSG00000999999', 'gene_symbol': 'NO_EVIDENCE', 'issue_code': 'NO_ACTIVE_TSS',
+    }]
     assert (await client.post('/api/v1/preflights', json=request)).status_code == 422
 
 

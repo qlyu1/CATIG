@@ -1,14 +1,17 @@
-"""Bounded assessment rounds and deterministic, globally unique selection."""
+"""Assess every frozen Stage A pool, deduplicating sequences across the task."""
 
 from collections.abc import Callable
-from dataclasses import dataclass, replace
+from dataclasses import dataclass
+from math import ceil
 from typing import Literal
 
-from app.design.candidates import GuideCandidate, GuideCandidateSet, RegulatoryGuideContext
+from app.design.candidates import GuideCandidate, GuideCandidateSet
 from app.design.components import SelectionPolicy
 from app.design.offtarget import FinalSelection, GuideSpecificity
 
 Assessment = Callable[[tuple[GuideCandidate, ...], int], dict[str, GuideSpecificity]]
+# Bound hit parsing/memory independently from the 40-candidate per-gene pool.
+ASSESSMENT_BATCH_SIZE = 4096
 
 
 @dataclass(frozen=True)
@@ -19,6 +22,9 @@ class LibraryProgress:
     round_sequences: int
     genes_for_assessment: int
     genes_with_scores: int
+    total_rounds: int = 0
+    total_sequences: int = 0
+    assessed_sequences: int = 0
 
 
 def assess_library(
@@ -28,101 +34,50 @@ def assess_library(
     policy: SelectionPolicy,
     assess: Assessment,
     progress: Callable[[LibraryProgress], None] | None = None,
+    batch_size: int = ASSESSMENT_BATCH_SIZE,
 ) -> tuple[tuple[FinalSelection, ...], dict[str, GuideSpecificity]]:
-    # Admission is per gene; a cached sequence score never bypasses its window phase.
-    admitted: list[set[str]] = [set() for _ in candidate_sets]
-    scores: dict[str, GuideSpecificity] = {}
-    batch_size = max(20, guides_per_gene * 5)
-    gene_order = [item.target.gene_id if item else "" for item in candidate_sets]
-    order = sorted(range(len(candidate_sets)), key=lambda i: gene_order[i])
-    finals = tuple(
-        policy.select(
-            replace(item, candidates=tuple(replace(c, shortlist_rank=None) for c in item.candidates), shortlist=()),
-            scores,
-            guides_per_gene=guides_per_gene,
-        )
-        if item
-        else FinalSelection((), (), ())
+    if batch_size < 1:
+        raise ValueError("Assessment batch size must be positive")
+    pools = [
+        tuple(c for c in item.candidates if c.hard_filter_pass and c.shortlist_rank is not None) if item else ()
         for item in candidate_sets
-    )
-    round_number = 0
-    eligible = tuple(tuple(c for c in item.candidates if c.hard_filter_pass) if item else () for item in candidate_sets)
-    genes_for_assessment = sum(bool(items) for items in eligible)
-    genes_with_scores: set[int] = set()
-    round_genes = 0
-    round_sequences = 0
+    ]
+    unique: dict[str, GuideCandidate] = {}
+    order = sorted(range(len(candidate_sets)), key=lambda i: pools[i][0].gene_id if pools[i] else "")
+    for index in order:
+        for candidate in sorted(pools[index], key=lambda c: (c.shortlist_rank or 0, c.id)):
+            unique.setdefault(candidate.sequence, candidate)
+    pending = tuple(unique.values())
+    total_rounds = ceil(len(pending) / batch_size)
+    scores: dict[str, GuideSpecificity] = {}
+    gene_sequences = [set(c.sequence for c in pool) for pool in pools]
+    genes_for_assessment = sum(bool(pool) for pool in pools)
 
-    def report(phase: Literal["searching", "selecting"]) -> None:
+    def report(phase: Literal["searching", "selecting"], number: int, batch: tuple[GuideCandidate, ...]) -> None:
         if progress:
+            sequences = {c.sequence for c in batch}
             progress(
                 LibraryProgress(
-                    phase, round_number, round_genes, round_sequences, genes_for_assessment, len(genes_with_scores)
+                    phase,
+                    number,
+                    sum(bool(ids & sequences) for ids in gene_sequences),
+                    len(batch),
+                    genes_for_assessment,
+                    sum(bool(ids) and ids.issubset(scores) for ids in gene_sequences),
+                    total_rounds,
+                    len(pending),
+                    len(scores),
                 )
             )
 
-    report("selecting")
-    while True:
-        batch: dict[str, GuideCandidate] = {}
-        changed = False
-        for index in order:
-            candidates = candidate_sets[index]
-            if candidates is None or len(finals[index].selected) >= guides_per_gene:
-                continue
-            remaining = sorted(
-                (c for c in candidates.candidates if c.hard_filter_pass and c.id not in admitted[index]),
-                key=lambda c: c.local_rank,
-            )
-            standard = [
-                c
-                for c in remaining
-                if not (
-                    isinstance(c.targeting_context, RegulatoryGuideContext)
-                    and c.targeting_context.window_class == "rescue"
-                )
-            ]
-            for candidate in (standard or remaining)[:batch_size]:
-                changed = True
-                admitted[index].add(candidate.id)
-                if candidate.sequence not in scores:
-                    batch.setdefault(candidate.sequence, candidate)
-        if not changed:
-            return finals, scores
-        round_number += 1
-        round_genes = sum(
-            any(c.id in admitted[index] and c.sequence in batch for c in items) for index, items in enumerate(eligible)
-        )
-        round_sequences = len(batch)
-        report("searching" if batch else "selecting")
-        if batch:
-            assessed = assess(tuple(batch.values()), round_number)
-            if set(batch) - assessed.keys():
-                raise RuntimeError("Off-target assessment returned incomplete results")
-            scores.update(assessed)
-        for index, items in enumerate(eligible):
-            if index not in genes_with_scores and any(c.id in admitted[index] and c.sequence in scores for c in items):
-                genes_with_scores.add(index)
-        reserved: set[str] = set()
-        selected = list(finals)
-        for index in order:
-            candidates = candidate_sets[index]
-            if candidates is None:
-                continue
-            ranked = tuple(
-                replace(
-                    c,
-                    shortlist_rank=c.local_rank if c.id in admitted[index] else None,
-                    off_target_status="pending" if c.id in admitted[index] else "not_shortlisted",
-                )
-                for c in candidates.candidates
-            )
-            selected[index] = policy.select(
-                replace(
-                    candidates, candidates=ranked, shortlist=tuple(c for c in ranked if c.shortlist_rank is not None)
-                ),
-                scores,
-                guides_per_gene=guides_per_gene,
-                excluded_sequences=frozenset(reserved),
-            )
-            reserved.update(e.candidate.sequence for e in selected[index].selected)
-        finals = tuple(selected)
-        report("selecting")
+    for offset in range(0, len(pending), batch_size):
+        batch = pending[offset : offset + batch_size]
+        number = offset // batch_size + 1
+        report("searching", number, batch)
+        assessed = assess(batch, number)
+        if {c.sequence for c in batch} != assessed.keys():
+            raise RuntimeError("Off-target assessment returned incomplete or unexpected results")
+        scores.update(assessed)
+    report("selecting", total_rounds, ())
+    finals = policy.select_library(candidate_sets, scores, guides_per_gene=guides_per_gene)
+    return finals, scores

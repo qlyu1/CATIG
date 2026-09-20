@@ -31,6 +31,8 @@ const props = defineProps<{
 const { locale, t, te } = useI18n()
 const cageActivityHelpId = useId()
 const detectionFractionHelpId = useId()
+const fallbackHelpId = useId()
+const avoidLastExonHelpId = useId()
 
 const emit = defineEmits<{
   update: [patch: Partial<StrategyDraft>]
@@ -127,7 +129,10 @@ function updateTssPolicy(value: TssPolicy): void {
         :species="props.species"
         @update="emit('update', $event)"
       />
-      <NFormItem :label="$t('design.strategy.tssPolicy')">
+      <NFormItem
+        class="strategy-tss-policy"
+        :label="$t('design.strategy.tssPolicy')"
+      >
         <NSelect
           :value="props.model.tssPolicy"
           :options="tssOptions"
@@ -169,6 +174,24 @@ function updateTssPolicy(value: TssPolicy): void {
           </span>
         </template>
       </NFormItem>
+      <div
+        v-if="props.model.tssPolicy !== 'user_defined_tss'"
+        class="switch-field form-grid__wide"
+      >
+        <strong class="switch-field__title">{{ t('tss.allowFallback') }}</strong>
+        <NSwitch
+          :value="props.model.allowTssFallback"
+          :aria-label="t('tss.allowFallback')"
+          :aria-describedby="fallbackHelpId"
+          @update:value="emit('update', { allowTssFallback: $event })"
+        />
+        <p
+          :id="fallbackHelpId"
+          class="switch-field__help"
+        >
+          {{ t('tss.fallbackHelp') }}
+        </p>
+      </div>
       <RegulatoryAdvancedSettings
         :model="props.model"
         class="form-grid__wide"
@@ -188,14 +211,19 @@ function updateTssPolicy(value: TssPolicy): void {
         />
       </NFormItem>
       <div class="switch-field">
-        <div>
-          <strong>{{ $t('design.strategy.avoidLastExon') }}</strong>
-          <span>{{ $t('design.strategy.avoidLastExonHelp') }}</span>
-        </div>
+        <strong class="switch-field__title">{{ $t('design.strategy.avoidLastExon') }}</strong>
         <NSwitch
           :value="props.model.avoidLastExon"
+          :aria-label="$t('design.strategy.avoidLastExon')"
+          :aria-describedby="avoidLastExonHelpId"
           @update:value="emit('update', { avoidLastExon: $event })"
         />
+        <p
+          :id="avoidLastExonHelpId"
+          class="switch-field__help"
+        >
+          {{ $t('design.strategy.avoidLastExonHelp') }}
+        </p>
       </div>
     </div>
 
@@ -396,6 +424,10 @@ function updateTssPolicy(value: TssPolicy): void {
 .method-scope li + li { margin-top: 0.4rem; }
 .strategy-form-grid {
   grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.strategy-tss-policy {
+  align-self: start;
 }
 
 .strategy-field-help {

@@ -13,6 +13,7 @@ from pydantic import ValidationError
 
 from app.design.catalog_db import catalog_connection
 from app.design.models import (
+    Organism,
     ResolvedTarget,
     Species,
     TargetInputSource,
@@ -21,6 +22,7 @@ from app.design.models import (
 
 # Parentheses are part of official mouse symbols, e.g. Gt(ROSA)26Sor.
 GENE_INPUT_PATTERN = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:()-]{0,127}$")
+MITOCHONDRIAL_TARGET_UNSUPPORTED = "MITOCHONDRIAL_TARGET_UNSUPPORTED"
 GeneResolutionStatus = Literal["resolved", "ambiguous", "not_found", "invalid", "error"]
 
 
@@ -144,6 +146,20 @@ class GeneCatalog:
                 for key in {gene_id.lower(), symbol.lower()}:
                     matches[key].append((gene_id, symbol))
         return GeneLookup(species, matches)
+
+    def mitochondrial_gene_ids(self, organism: Organism) -> frozenset[str]:
+        """Use the pinned assembly's gene contigs, never symbol/function prefixes.
+
+        One species-scoped query per request also covers noncoding mitochondrial
+        genes. Nuclear mitochondrial genes and NUMTs remain nuclear targets.
+        """
+        accession = {"hg38": "nc_012920", "mm10": "nc_005089"}[organism.assembly.value]
+        aliases = ("chrm", "chrmt", "m", "mt", accession, f"{accession}.1")
+        with self._connection() as connection:
+            return frozenset(str(row["gene_id"]) for row in connection.execute(
+                "SELECT gene_id FROM genes WHERE species = ? AND lower(trim(chrom)) IN (?,?,?,?,?,?)",
+                (organism.species.value, *aliases),
+            ))
 
     def select_knockout_transcripts(
         self,

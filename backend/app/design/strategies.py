@@ -116,6 +116,7 @@ class RegulatoryModeStrategy:
             merge_regulatory_candidate_sets(
                 candidate_sets,
                 guides_per_gene=context.specification.experiment.guides_per_gene,
+                mode=self.definition.id,
             )
             if candidate_sets
             else None

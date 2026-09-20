@@ -12,10 +12,11 @@ from collections import defaultdict
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Literal, cast
+from typing import Literal
 
-from app.design.candidates import GuideCandidate, GuideCandidateSet, RegulatoryGuideContext
+from app.design.candidates import GuideCandidate, GuideCandidateSet
 from app.design.genome import reverse_complement
+from app.design.profile import MINIMUM_CFD_SCORE, MINIMUM_MIT_SCORE, SELECTION_POLICY_ID
 
 CandidateDecision = Literal["selected", "backup", "eligible", "rejected", "not_assessed"]
 
@@ -46,6 +47,7 @@ class OffTargetSite:
     target_sequence: str
     mismatches: int
     cfd_site_score: float
+    mit_site_score: float = 0.0
 
 
 @dataclass(frozen=True)
@@ -56,10 +58,13 @@ class GuideSpecificity:
     exact_additional_loci: int
     mismatch_site_counts: tuple[int, ...]
     cfd_risk_sum: float
-    cfd_specificity_score: int
+    cfd_specificity_score: float
     maximum_off_target_cfd: float
     top_off_targets: tuple[OffTargetSite, ...]
     passed: bool
+    mit_risk_sum: float = 0.0
+    mit_specificity_score: float = 0.0
+    maximum_off_target_mit: float = 0.0
 
 
 @dataclass(frozen=True)
@@ -71,6 +76,26 @@ class CandidateEvaluation:
     selection_rank: int | None
     backup_rank: int | None
     reason_codes: tuple[str, ...]
+    qc_passed: bool | None = None
+    final_selection_phase: str | None = None
+    stage_b_bin_id: str | None = None
+
+
+@dataclass(frozen=True)
+class SelectionAudit:
+    selection_strategy: str = SELECTION_POLICY_ID
+    candidate_pool_count: int = 0
+    qc_passing_candidate_count: int = 0
+    qc_passing_bin_count: int = 0
+    selected_unique_bin_count: int = 0
+    selected_bin_ids: tuple[str, ...] = ()
+    bin_coverage_fraction: float | None = None
+    bin_rank_2_used_count: int = 0
+    diverse_bin_count: int = 0
+    bin_backfill_count: int = 0
+    cds_selected_count: int = 0
+    unfilled_quota: int = 0
+    exclusion_counts: tuple[tuple[str, int], ...] = ()
 
 
 @dataclass(frozen=True)
@@ -78,6 +103,7 @@ class FinalSelection:
     evaluations: tuple[CandidateEvaluation, ...]
     selected: tuple[CandidateEvaluation, ...]
     backups: tuple[CandidateEvaluation, ...]
+    audit: SelectionAudit | None = None
 
 
 def run_crispritz(
@@ -130,8 +156,12 @@ def run_crispritz(
 
 
 def _run_logged_command(
-    command: list[str], directory: Path, log_path: Path, timeout_seconds: float,
-    *, on_reference: Callable[[str], None] | None = None,
+    command: list[str],
+    directory: Path,
+    log_path: Path,
+    timeout_seconds: float,
+    *,
+    on_reference: Callable[[str], None] | None = None,
 ) -> int:
     """Drain native tool output with a bounded log, without buffering full stdout."""
     deadline = time.monotonic() + timeout_seconds
@@ -227,7 +257,8 @@ def score_crispritz_targets(
                     direction=row["Direction"],
                     target_sequence=dna,
                     mismatches=mismatch_count,
-                    cfd_site_score=round(site_score, 8),
+                    cfd_site_score=site_score,
+                    mit_site_score=mit_site_score(guide, dna[:20]),
                 )
             )
 
@@ -272,130 +303,16 @@ def finalize_selection(
     minimum_spacing: int = 20,
     excluded_sequences: frozenset[str] = frozenset(),
 ) -> FinalSelection:
-    evaluated: list[CandidateEvaluation] = []
-    ranked_eligible: list[CandidateEvaluation] = []
-    for candidate in candidate_set.candidates:
-        specificity = specificity_by_sequence.get(candidate.sequence)
-        if not candidate.hard_filter_pass:
-            evaluated.append(CandidateEvaluation(candidate, None, None, "rejected", None, None, candidate.reason_codes))
-            continue
-        if candidate.shortlist_rank is None:
-            evaluated.append(
-                CandidateEvaluation(
-                    candidate=candidate,
-                    specificity=None,
-                    final_rank_score=None,
-                    decision="not_assessed",
-                    selection_rank=None,
-                    backup_rank=None,
-                    reason_codes=candidate.reason_codes,
-                )
-            )
-            continue
-        if specificity is None:
-            raise RuntimeError(f"specificity result is missing for {candidate.id}")
-        final_score = round(
-            0.75 * candidate.local_rank_score + 0.25 * (specificity.cfd_specificity_score / 100.0),
-            6,
-        )
-        reasons = candidate.reason_codes
-        decision: CandidateDecision = "eligible"
-        if not specificity.passed:
-            failure_code = "ON_TARGET_LOCUS_MISSING" if specificity.exact_site_count == 0 else "ADDITIONAL_EXACT_LOCUS"
-            reasons = (*reasons, failure_code)
-            decision = "rejected"
-        if candidate.sequence in excluded_sequences:
-            reasons = (*reasons, "LIBRARY_DUPLICATE_SEQUENCE")
-            decision = "rejected"
-        evaluation = CandidateEvaluation(
-            candidate=candidate,
-            specificity=specificity,
-            final_rank_score=final_score,
-            decision=decision,
-            selection_rank=None,
-            backup_rank=None,
-            reason_codes=reasons,
-        )
-        evaluated.append(evaluation)
-        if decision == "eligible":
-            ranked_eligible.append(evaluation)
+    """Single-gene convenience entry; uses the same global selection rules."""
+    from app.design.selection import select_library
 
-    ranked_eligible.sort(
-        key=lambda item: (
-            isinstance(item.candidate.targeting_context, RegulatoryGuideContext)
-            and item.candidate.targeting_context.window_class == "rescue",
-            -cast(float, item.final_rank_score),
-            item.candidate.local_rank,
-            item.candidate.id,
-        )
-    )
-    selected_ids: dict[str, int] = {}
-    selected_evaluations: list[CandidateEvaluation] = []
-    for evaluation in ranked_eligible:
-        candidate = evaluation.candidate
-        if any(candidate.sequence == selected.candidate.sequence for selected in selected_evaluations):
-            continue
-        if any(
-            candidate.contig == selected.candidate.contig
-            and abs(candidate.cut_position_0based - selected.candidate.cut_position_0based) < minimum_spacing
-            for selected in selected_evaluations
-        ):
-            continue
-        rank = len(selected_evaluations) + 1
-        selected_ids[candidate.id] = rank
-        selected_evaluations.append(
-            CandidateEvaluation(
-                candidate=candidate,
-                specificity=evaluation.specificity,
-                final_rank_score=evaluation.final_rank_score,
-                decision="selected",
-                selection_rank=rank,
-                backup_rank=None,
-                reason_codes=evaluation.reason_codes,
-            )
-        )
-        if rank >= guides_per_gene:
-            break
-
-    backup_ids = {
-        evaluation.candidate.id: rank
-        for rank, evaluation in enumerate(
-            (evaluation for evaluation in ranked_eligible if evaluation.candidate.id not in selected_ids),
-            start=1,
-        )
-        if rank <= guides_per_gene
-    }
-    final_evaluations = tuple(
-        CandidateEvaluation(
-            candidate=evaluation.candidate,
-            specificity=evaluation.specificity,
-            final_rank_score=evaluation.final_rank_score,
-            decision=(
-                "selected"
-                if evaluation.candidate.id in selected_ids
-                else "backup"
-                if evaluation.candidate.id in backup_ids
-                else evaluation.decision
-            ),
-            selection_rank=selected_ids.get(evaluation.candidate.id),
-            backup_rank=backup_ids.get(evaluation.candidate.id),
-            reason_codes=evaluation.reason_codes,
-        )
-        for evaluation in evaluated
-    )
-    selected = tuple(
-        sorted(
-            (evaluation for evaluation in final_evaluations if evaluation.decision == "selected"),
-            key=lambda evaluation: cast(int, evaluation.selection_rank),
-        )
-    )
-    backups = tuple(
-        sorted(
-            (evaluation for evaluation in final_evaluations if evaluation.decision == "backup"),
-            key=lambda evaluation: cast(int, evaluation.backup_rank),
-        )
-    )
-    return FinalSelection(final_evaluations, selected, backups)
+    return select_library(
+        (candidate_set,),
+        specificity_by_sequence,
+        guides_per_gene=guides_per_gene,
+        minimum_spacing=minimum_spacing,
+        excluded_sequences=excluded_sequences,
+    )[0]
 
 
 def _load_score_map(path: Path, *, maximum_entries: int) -> dict[str, float]:
@@ -415,6 +332,48 @@ def _load_score_map(path: Path, *, maximum_entries: int) -> dict[str, float]:
     return result
 
 
+# Hsu et al. (2013), 5' -> 3' spacer positions; position 20 is PAM-proximal.
+# Formula/weights follow ContextTSS Stage B v1.3.0 (Qing Lyu).
+MIT_MISMATCH_POSITION_PENALTIES = (
+    0.0,
+    0.0,
+    0.014,
+    0.0,
+    0.0,
+    0.395,
+    0.317,
+    0.0,
+    0.389,
+    0.079,
+    0.445,
+    0.508,
+    0.613,
+    0.851,
+    0.732,
+    0.828,
+    0.615,
+    0.804,
+    0.685,
+    0.583,
+)
+
+
+def mit_site_score(guide: str, target: str) -> float:
+    guide, target = guide.upper().replace("U", "T"), target.upper().replace("U", "T")
+    if len(guide) != 20 or len(target) != 20 or set(guide + target) - set("ACGTRYSWKMBDHVN"):
+        raise ValueError("MIT scoring requires 20-base IUPAC sequences")
+    # Preserve the reference Stage B literal mismatch rule, including ambiguous
+    # bases emitted by CRISPRitz. This is not an allele-expanded risk estimate.
+    positions = [i for i, (a, b) in enumerate(zip(guide, target, strict=True)) if a != b]
+    count = len(positions)
+    if count == 0:
+        return 100.0
+    position_score = math.prod(1 - MIT_MISMATCH_POSITION_PENALTIES[i] for i in positions)
+    mean_spacing = (positions[-1] - positions[0]) / (count - 1) if count > 1 else 19.0
+    spacing_score = 1 / (1 + 4 * (19 - mean_spacing) / 19)
+    return 100 * position_score * spacing_score / count**2
+
+
 def _summarize_specificity(
     sequence: str,
     sites: list[OffTargetSite],
@@ -432,12 +391,19 @@ def _summarize_specificity(
     intended_score = exact_scores[0] if exact_scores else 0.0
     # Native parallel searches may emit the same hit set in different orders.
     risk_sum = max(0.0, math.fsum(site.cfd_site_score for site in sites) - intended_score)
-    specificity = round((100.0 / (100.0 + risk_sum)) * 100.0) if risk_sum else 100
+    specificity = 100.0 / (1.0 + risk_sum)
+    intended_mit = max((site.mit_site_score for site in sites if site.mismatches == 0), default=0.0)
+    mit_risk = max(0.0, (math.fsum(site.mit_site_score for site in sites) - intended_mit) / 100.0)
+    mit_specificity = 100.0 / (1.0 + mit_risk)
     off_target_sites = sorted(
         (site for site in sites if site.mismatches > 0),
         key=lambda site: (
-            -site.cfd_site_score, site.contig, site.position_0based,
-            site.direction, site.target_sequence, site.mismatches,
+            -site.cfd_site_score,
+            site.contig,
+            site.position_0based,
+            site.direction,
+            site.target_sequence,
+            site.mismatches,
         ),
     )
     return GuideSpecificity(
@@ -446,9 +412,12 @@ def _summarize_specificity(
         exact_site_count=exact_sites,
         exact_additional_loci=max(0, exact_sites - 1),
         mismatch_site_counts=mismatch_counts,
-        cfd_risk_sum=round(risk_sum, 8),
-        cfd_specificity_score=int(specificity),
-        maximum_off_target_cfd=(round(off_target_sites[0].cfd_site_score, 8) if off_target_sites else 0.0),
+        cfd_risk_sum=risk_sum,
+        cfd_specificity_score=specificity,
+        maximum_off_target_cfd=(off_target_sites[0].cfd_site_score if off_target_sites else 0.0),
         top_off_targets=tuple(off_target_sites[:10]),
-        passed=exact_sites == 1,
+        passed=exact_sites == 1 and specificity >= MINIMUM_CFD_SCORE and mit_specificity >= MINIMUM_MIT_SCORE,
+        mit_risk_sum=mit_risk,
+        mit_specificity_score=mit_specificity,
+        maximum_off_target_mit=max((site.mit_site_score for site in sites if site.mismatches > 0), default=0.0),
     )

@@ -125,13 +125,13 @@ function retryable(task: AdminTask): boolean {
 <style scoped>
 .task-link { display: grid; gap: 0.18rem; min-width: 12rem; color: var(--text-strong); text-decoration: none; }
 .task-link:hover strong { color: var(--accent); }
-.task-link strong { font-size: 0.76rem; font-weight: 650; }
-.task-link code { color: var(--text-soft); font-family: var(--font-mono); font-size: 0.62rem; }
+.task-link strong { font-size: var(--font-size-dense); font-weight: 650; }
+.task-link code { color: var(--text-muted); font-family: var(--font-mono); font-size: var(--font-size-caption); }
 .task-scope { white-space: nowrap; }
 .task-scope span, .task-scope small { display: block; }
-.task-scope small { margin-top: 0.2rem; color: var(--text-soft); font-size: 0.64rem; }
+.task-scope small { margin-top: 0.2rem; color: var(--text-muted); font-size: var(--font-size-caption); }
 .date-cell { min-width: 9rem; white-space: nowrap; }
-.task-actions { display: flex; justify-content: flex-end; gap: 0.7rem; min-width: 6.5rem; }
+.task-actions { display: flex; align-items: center; justify-content: flex-end; gap: var(--gap-controls); min-width: 6.5rem; }
 .task-actions a { text-decoration: none; }
 
 @media (min-width: 1680px) {

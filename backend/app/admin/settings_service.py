@@ -17,12 +17,14 @@ class SettingDefinition:
     minimum: int
     safe_limit_attribute: str | None
     fixed_safe_limit: int
+    restart_required: bool = True
 
 
 SETTING_DEFINITIONS = (
     SettingDefinition("max_concurrent_tasks", "worker_max_concurrent_tasks", 1, "worker_safe_max_concurrent_tasks", 8),
     SettingDefinition("worker_threads", "worker_threads", 1, None, 32),
     SettingDefinition("task_timeout_seconds", "worker_task_timeout_seconds", 60, None, 86_400),
+    SettingDefinition("task_cleanup_minute_of_day", "task_cleanup_minute_of_day", 0, None, 1_439, False),
 )
 SETTING_BY_KEY = {definition.key: definition for definition in SETTING_DEFINITIONS}
 
@@ -60,6 +62,7 @@ async def read_runtime_settings(session: AsyncSession, settings: Settings) -> tu
                 source="database" if record else "environment_or_default",
                 safe_limit=safe_limit,
                 minimum=definition.minimum,
+                restart_required=definition.restart_required,
             )
         )
     return tuple(resolved)

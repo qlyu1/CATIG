@@ -5,7 +5,7 @@ export const designCapabilities: Capabilities = {
   reference_release_id: 'test-reference', design_modes: [],
   limits: { max_targets: null, max_guides_per_gene: 20 },
   algorithm_profiles: [{
-    id: 'vivo-sgrna-v2', version: '0.6.1', is_default: true,
+    id: 'contexttss-crispr-v2', version: '0.6.1', is_default: true,
     modes: ['CRISPRi', 'CRISPRa', 'CRISPR-KO'],
   }],
   organisms: [

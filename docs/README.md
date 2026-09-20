@@ -1,4 +1,4 @@
-# Vivo-sgRNA v2 文档
+# ContextTSS-CRISPR v2 文档
 
 日常使用、开发启动、镜像构建、参考数据准备和脚本参数统一见根目录
 [README.md](../README.md)。本目录只维护需要长期对照的设计规范。

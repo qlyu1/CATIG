@@ -37,7 +37,7 @@ function evidence(code: string): string[] {
     ['checked', props.result.checked_target_count], ['targets', summary.target_count], ['skipped', props.result.skipped_target_count],
   ]
   if (code === 'GUIDE_FILTERS_APPLIED') entries = [['candidates', summary.candidate_count]]
-  if (code === 'CRISPRITZ_CFD_COMPLETE' || code === 'CRISPRITZ_CFD_NOT_RUN') entries = [
+  if (['CRISPRITZ_CFD_COMPLETE', 'CRISPRITZ_CFD_MIT_COMPLETE', 'CRISPRITZ_CFD_NOT_RUN'].includes(code)) entries = [
     ['assessed', offTarget.searched_guide_count], ['mismatches', offTarget.maximum_mismatches],
   ]
   if (code === 'FINAL_SELECTION_COMPLETE') entries = [

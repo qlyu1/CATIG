@@ -17,7 +17,7 @@ class Settings(BaseSettings):
         extra="ignore",
     )
 
-    app_name: str = "Vivo-sgRNA"
+    app_name: str = "ContextTSS-CRISPR"
     environment: str = "development"
     debug: bool = False
     api_host: str = "127.0.0.1"
@@ -43,6 +43,7 @@ class Settings(BaseSettings):
     worker_safe_max_concurrent_tasks: int = Field(default=4, ge=1, le=32)
     require_worker_heartbeat: bool = False
     task_retention_days: int = Field(default=30, ge=1, le=3_650)
+    task_cleanup_minute_of_day: int = Field(default=120, ge=0, le=1_439)
     min_free_disk_gb: float = Field(default=1.0, ge=0, le=10_000)
     email_enabled: bool = False
     smtp_host: str = ""

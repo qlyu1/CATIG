@@ -1,13 +1,11 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48">
-  <title>Vivo-sgRNA</title>
-  <style>
-    :root { color: #167a55; }
-    @media (prefers-color-scheme: dark) {
-      :root { color: #62c99a; }
-    }
-  </style>
-  <g id="mark" fill="currentColor">
-    <path d="M6 8h9l9 18 4-8h9L26 40h-4Z"/>
-    <path d="M33 8h9l-3 6h-9Z"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>ContextTSS-CRISPR</title>
+  <g id="mark">
+    <rect width="64" height="64" rx="14" fill="#167a55"/>
+    <g fill="#fff" transform="translate(3.2 3.2) scale(.9)">
+      <path d="M8 31C8 17 16 8 29 8c13 0 15 12 27 12v7c-16 0-17-12-27-12-9 0-14 6-14 16Z"/>
+      <path d="M8 37c16 0 17 12 27 12 9 0 14-6 14-16h7c0 14-8 23-21 23C22 56 20 44 8 44Z"/>
+      <path d="M24 24h16a1.5 1.5 0 0 1 1.5 1.5V28a1.5 1.5 0 0 1-1.5 1.5h-5.25V40a1.5 1.5 0 0 1-1.5 1.5h-2.5a1.5 1.5 0 0 1-1.5-1.5V29.5H24a1.5 1.5 0 0 1-1.5-1.5v-2.5A1.5 1.5 0 0 1 24 24Z"/>
+    </g>
   </g>
 </svg>

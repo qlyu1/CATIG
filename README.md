@@ -1,6 +1,6 @@
-# Vivo-sgRNA v2
+# ContextTSS-CRISPR v2
 
-Vivo-sgRNA v2 是面向研究人员的 sgRNA 设计与评估平台，提供 human/mouse 基因组支持以及 CRISPRi、CRISPRa 和 CRISPR-KO 多种设计模式。用户选择实验设计目标，服务端根据已批准的算法 Profile 组合候选生成、活性评分、脱靶评估和文库筛选组件。算法组件通过明确的端口解析，模式策略与具体工具解耦，便于在完成验证后增加新的核酸酶、评分模型或设计模式。系统采用前后端分离架构：Vue 3 用户端负责交互，FastAPI 提供 API，Design Worker 执行长时算法任务，SQLite 保存任务元数据，版本化参考数据保证结果可追溯。
+ContextTSS-CRISPR v2 是面向研究人员的 sgRNA 设计与评估平台，提供 human/mouse 基因组支持以及 CRISPRi、CRISPRa 和 CRISPR-KO 多种设计模式。用户选择实验设计目标，服务端根据已批准的算法 Profile 组合候选生成、活性评分、脱靶评估和文库筛选组件。算法组件通过明确的端口解析，模式策略与具体工具解耦，便于在完成验证后增加新的核酸酶、评分模型或设计模式。系统采用前后端分离架构：Vue 3 用户端负责交互，FastAPI 提供 API，Design Worker 执行长时算法任务，SQLite 保存任务元数据，版本化参考数据保证结果可追溯。
 
 ## 项目结构
 
@@ -96,6 +96,45 @@ Conda 环境使用 `conda run -n <环境名> vivo-sgrna-api-contract` 执行契�
 源码变化后自动重新编译。Docker 镜像构建时完成 Linux 编译，最终镜像保留运行库、编译产物和源码许可信息，不安装编译器。
 编译缓存由源码及平台摘要标识；镜像与挂载参考源码不匹配时，Worker 在领取任务前报错，重新构建镜像即可。
 
+### 基因 ID 映射
+
+输入识别使用本地 HGNC / MGI 映射，并关联当前 GENCODE 注释。API 运行期间无需访问 UniProt。
+官方原始文件按以下路径保存，保持 TSV 内容及原有压缩格式：
+
+```text
+raw-data/identifiers/
+├── human/hgnc_complete_set.txt
+├── mouse/MRK_Sequence.rpt
+├── mouse/MRK_List2.rpt.gz
+└── mouse/MGI_Gene_Model_Coord.rpt
+```
+
+来源：[HGNC complete set](https://storage.googleapis.com/public-download-files/hgnc/tsv/tsv/hgnc_complete_set.txt)、
+[MGI Sequence](https://www.informatics.jax.org/downloads/reports/MRK_Sequence.rpt)、
+[MGI 名称与别名](https://www.informatics.jax.org/downloads/reports/MRK_List2.rpt.gz)、
+[MGI 基因关联](https://www.informatics.jax.org/downloads/reports/MGI_Gene_Model_Coord.rpt)。
+小鼠报告通过 MGI ID 关联，仅导入 Gene / Pseudogene 记录；GRCm39 报告仅用于 ID 映射，设计坐标继续来自项目的 mm10 注释。
+
+已有运行时参考数据时，在项目根目录执行：
+
+```bash
+source backend/.venv/bin/activate
+python scripts/prepare_reference_data.py --identifiers-only --raw-dir ./raw-data --output-dir ./reference-data --release-id identifiers-2026.09.18
+# --identifiers-only 仅更新基因映射；--raw-dir 为包含 identifiers/ 的原始数据目录；
+# --output-dir 为已有参考数据目录；--release-id 标记本次映射版本。
+
+python scripts/verify_reference_data.py --require-complete
+# 校验文件及映射索引与当前注释的一致性；--deep 可额外核验全部文件内容。
+```
+
+Conda 环境先执行 `conda activate <后端环境名>`，再运行相同 Python 命令。
+更新时替换以上官方文件、重新执行命令并重启 API；GENCODE/TSS 注释数据库更新后也应重建映射。
+构建器先在临时文件中解析和校验，成功后替换 `reference-data/identifiers/identifiers.sqlite3` 并更新资源清单。
+来源地址、原始文件 SHA-256、构建时间、映射版本和注释 SHA-256 保存在索引内部；构建失败保留现有索引。
+控制台输出关联数量、歧义及未关联数量。多义 ID 保留为歧义，未被当前注释收录的基因不进入设计；纯数字按 NCBI Gene ID 查询，PubMed 文献编号不作为基因标识。
+
+完整构建时，原始数据根目录包含 `identifiers/` 即同步生成映射索引；也可在完整参考数据构建完成后使用上述命令单独准备。
+
 ### 构建与校验
 
 TSS 补充注释原始文件保存在 `raw-data/annotations/`，按物种、来源和版本组织：
@@ -116,13 +155,17 @@ python scripts/prepare_reference_data.py \
   --tss-only \
   --tss-sources ./raw-data/sources.json \
   --output-dir ./reference-data \
-  --release-id vivo-sgrna-reference-2026.09-tss5
+  --release-id contexttss-crispr-reference-2026.09-tss5
+
+python scripts/prepare_reference_data.py --identifiers-only --raw-dir ./raw-data --output-dir ./reference-data --release-id identifiers-2026.09.18
 
 python scripts/verify_reference_data.py --require-complete
 ```
 
 Conda 环境使用 `conda activate <后端环境名>` 替代上面的 venv 激活命令。
-当前运行时注释为 `vivo-sgrna-reference-2026.09-tss4`，包含逐峰身份核验和关联冲突审计。上面的 `tss5` 是下一次重建的示例发布标识。算法优先检查可靠 FANTOM 峰；启用回退后，注释缺失、活性不足、关联歧义或峰坐标映射失败可改用经独立校验的通用 TSS，并保留原始原因。完整规则见 [算法说明](docs/algorithm.md)。更新后重启 API 和 Worker，刷新前端并重新检查任务配置。
+当前运行时注释为 `contexttss-crispr-reference-2026.09-tss4`，包含逐峰身份核验和关联冲突审计。上面的 `tss5` 是下一次重建的示例发布标识。算法优先检查可靠 FANTOM 峰；启用回退后，仅在缺少该基因的 FANTOM 注释时使用通用 TSS。活性或检出比例不足、关联歧义、坐标不可用及候选不足均不触发缺失注释回退。完整规则见 [算法说明](docs/algorithm.md)。更新后重启 API 和 Worker，刷新前端并重新检查任务配置。
+
+本次名称统一只更新算法标识和参考发布清单，数据内容及校验值保持不变。部署时同步 `reference-data/manifests/resources.json` 并更新 API、Worker 和前端，无需重建大数据文件。已有数据的构建目录及来源版本保留原始名称；历史任务快照不改写。发布前等待运行中的任务结束，尚未执行的旧规则任务需取消后重新提交，未提交的草稿需重新检查配置。
 
 `--tss-only` 更新既有参考目录中的注释和 FANTOM 基因身份关联；`--tss-sources` 指定含版本和校验值的原始文件清单；`--release-id` 每次使用新的发布标识。
 新数据库、来源归档和 `import-report.json` 保存在 `annotations/tss/<release-id>/`，校验完成后原子切换资源清单。构建失败时现有资源清单保持原状；原数据库保留以供人工回退。
@@ -134,7 +177,7 @@ Conda 环境使用 `conda activate <后端环境名>` 替代上面的 venv 激�
   --raw-dir /data/sgrna/raw \
   --tss-sources ./raw-data/sources.json \
   --output-dir ./reference-data \
-  --release-id vivo-sgrna-reference-2026.09 \
+  --release-id contexttss-crispr-reference-2026.09 \
   --replace
 
 ./scripts/verify_reference_data.py --deep --require-complete
@@ -553,7 +596,11 @@ VIVO_SGRNA_EMAIL_FRONTEND_BASE_URL=https://sgrna.example.org
 
 `--replace` 替换已有 runtime，同时将旧目录保留为 `runtime.previous-<唯一编号>`，脚本输出其位置；确认恢复结果后由管理员处理旧副本。缺少校验清单的历史归档需要重新生成完整备份。备份不包含大型参考数据、`.env` 或任务密钥；恢复时应另外提供匹配的参考数据版本和原任务密钥。
 
-任务保留和清理使用后端 CLI：
+任务到期由 Design Worker 每天自动清理，默认北京时间（UTC+8）02:00，可在「后台管理 → 运行设置 → 每日清理时间」调整，保存后 1 分钟内生效，无需重启 Worker。当天已执行时，新时间从次日采用；服务恢复时若已过当天设定时间且尚未执行，会补执行一次。`.env` 中 `VIVO_SGRNA_TASK_RETENTION_DAYS=30` 表示已结束任务的最后更新时间超过 30 天后进入清理范围；运行中的任务保留。无需另配定时脚本。
+
+用户可在任务列表中删除已结束的任务，需持有原任务访问凭据并确认删除；排队或运行中的任务应先取消。删除会使所有任务访问链接失效，并移除当前浏览器的任务记录和凭据。已过期或凭据失效的记录可单独从本地移除。
+
+需要人工检查或提前执行维护时，可使用原有后端 CLI：
 
 ```bash
 cd backend
@@ -563,7 +610,7 @@ cd backend
 
 `status` 检查运行时数据库；`prune` 清理保留期外的终态任务，建议先使用 `--dry-run` 预览，再执行实际清理；`--retention-days DAYS` 可临时覆盖保留天数。Conda 环境使用 `conda run -n <环境名> vivo-sgrna-maintenance ...`。
 
-清理时再次核对任务状态，已重试的任务和其他任务仍引用的预检记录予以保留。数据库删除提交成功后才清理任务文件；数据库失败时文件保持不变。文件清理失败会以非零状态退出并输出残留目录，管理员核对这些目录后处理剩余文件。清理期间进程退出也可能留下未删除文件，现有命令仅处理任务记录对应的目录，不自动扫描删除其他文件。
+自动清理、用户删除及 CLI 共用删除服务，重新核对状态并避开发送中的通知。数据库提交成功后才清理任务文件；文件失败或进程中断后，通过 `runtime/task-deletions/` 中的待清理标记自动重试。仅处理带有效标记且数据库中已不存在的任务目录，不扫描删除其他目录。其他任务仍引用的预检记录保留，独立备份不随任务删除。
 
 ## 质量检查
 

@@ -41,11 +41,12 @@ def main() -> None:
         finally:
             destination.close()
             source.close()
-        tasks = runtime / "tasks"
-        if tasks.exists() or tasks.is_symlink():
-            if tasks.is_symlink() or any(path.is_symlink() for path in tasks.rglob("*")):
-                raise SystemExit("task backups require regular files and directories, not symbolic links")
-            shutil.copytree(tasks, staging / "tasks", symlinks=False)
+        for name in ("tasks", "task-deletions"):
+            directory = runtime / name
+            if directory.exists() or directory.is_symlink():
+                if directory.is_symlink() or any(path.is_symlink() for path in directory.rglob("*")):
+                    raise SystemExit("task backups require regular files and directories, not symbolic links")
+                shutil.copytree(directory, staging / name, symlinks=False)
         manifest = args.reference_data_dir.resolve() / "manifests" / "resources.json"
         if manifest.is_file():
             manifest_destination = staging / "reference-data" / "manifests"

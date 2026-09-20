@@ -273,7 +273,8 @@ export interface paths {
         get: operations["read_design_task_api_v1_design_tasks__task_id__get"];
         put?: never;
         post?: never;
-        delete?: never;
+        /** Delete Design Task */
+        delete: operations["delete_design_task_api_v1_design_tasks__task_id__delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -769,12 +770,12 @@ export interface components {
         AlgorithmProfileReference: {
             /**
              * Id
-             * @default vivo-sgrna-v2
+             * @default contexttss-crispr-v2
              */
             id: string;
             /**
              * Version
-             * @default 0.6.1
+             * @default 0.9.0
              */
             version: string;
         };
@@ -1001,15 +1002,19 @@ export interface components {
             reference_release_id: string;
             /**
              * Schema Version
-             * @default 1.3
-             * @constant
+             * @default 1.4
+             * @enum {string}
              */
-            schema_version: "1.3";
+            schema_version: "1.3" | "1.4";
             /**
              * Scientific Status
              * @enum {string}
              */
             scientific_status: "complete" | "partial" | "failed";
+            /** Selection Rules */
+            selection_rules?: {
+                [key: string]: number | string;
+            };
             /**
              * Skipped Targets
              * @default []
@@ -1233,8 +1238,16 @@ export interface components {
             gene_symbol: string;
             /** Guides */
             guides: components["schemas"]["GuideResult"][];
+            /** Position Windows */
+            position_windows?: {
+                [key: string]: [
+                    number,
+                    number
+                ];
+            };
             /** Selected Guide Count */
             selected_guide_count: number;
+            selection_audit?: components["schemas"]["SelectionAuditResult"] | null;
             /** Shortlist Count */
             shortlist_count: number;
             /**
@@ -1259,9 +1272,9 @@ export interface components {
             /**
              * Phase
              * @default local
-             * @enum {string}
+             * @constant
              */
-            phase: "local" | "protein";
+            phase: "local";
             /** Total */
             total: number;
             /**
@@ -1286,8 +1299,12 @@ export interface components {
             input_value: string;
             /** Lookup Error Code */
             lookup_error_code?: string | null;
-            /** Protein Lookup Issue */
-            protein_lookup_issue?: ("unavailable" | "species_mismatch" | "no_gene_names" | "deleted" | "inactive" | "invalid_response" | "request_rejected") | null;
+            /** Mapped Symbols */
+            mapped_symbols?: string[];
+            /** Mapping Issue */
+            mapping_issue?: ("not_in_reference" | "unsupported_identifier") | null;
+            /** Matched By */
+            matched_by?: string[];
             /**
              * Status
              * @enum {string}
@@ -1347,6 +1364,8 @@ export interface components {
             guide_id?: string | null;
             /** Input Id */
             input_id: string;
+            /** Mit Specificity Score */
+            mit_specificity_score?: number | null;
             /** Pam */
             pam?: string | null;
             /** Reason */
@@ -1378,6 +1397,8 @@ export interface components {
             decision: "selected" | "backup" | "eligible" | "rejected" | "not_assessed";
             /** Final Rank Score */
             final_rank_score?: number | null;
+            /** Final Selection Phase */
+            final_selection_phase?: ("DIVERSE_BIN" | "BIN_BACKFILL" | "CDS_STANDARD") | null;
             /** Gc Fraction */
             gc_fraction: number;
             /** Hard Filter Pass */
@@ -1390,10 +1411,24 @@ export interface components {
             local_rank_score: number;
             /** Pam */
             pam: string;
+            /** Pool Exclusion Reason */
+            pool_exclusion_reason?: string | null;
+            /** Position Bin End Bp */
+            position_bin_end_bp?: number | null;
+            /** Position Bin Id */
+            position_bin_id?: string | null;
+            /** Position Bin Rank */
+            position_bin_rank?: number | null;
+            /** Position Bin Start Bp */
+            position_bin_start_bp?: number | null;
+            /** Position Selection Round */
+            position_selection_round?: number | null;
             /** Protospacer End 0Based */
             protospacer_end_0based: number;
             /** Protospacer Start 0Based */
             protospacer_start_0based: number;
+            /** Qc Passed */
+            qc_passed?: boolean | null;
             /** Reason Codes */
             reason_codes: string[];
             regulatory_context?: components["schemas"]["RegulatoryContextResult"] | null;
@@ -1406,6 +1441,8 @@ export interface components {
             /** Shortlist Rank */
             shortlist_rank?: number | null;
             specificity: components["schemas"]["GuideSpecificityResult"] | null;
+            /** Stage B Bin Id */
+            stage_b_bin_id?: string | null;
             /**
              * Strand
              * @enum {string}
@@ -1426,8 +1463,14 @@ export interface components {
             exact_site_count: number;
             /** Maximum Off Target Cfd */
             maximum_off_target_cfd: number;
+            /** Maximum Off Target Mit */
+            maximum_off_target_mit?: number | null;
             /** Mismatch Site Counts */
             mismatch_site_counts: number[];
+            /** Mit Risk Sum */
+            mit_risk_sum?: number | null;
+            /** Mit Specificity Score */
+            mit_specificity_score?: number | null;
             /** Passed */
             passed: boolean;
             /** Site Count */
@@ -1539,9 +1582,9 @@ export interface components {
             /**
              * Score Model
              * @default CFD
-             * @constant
+             * @enum {string}
              */
-            score_model: "CFD";
+            score_model: "CFD" | "CFD + MIT";
             /** Searched Guide Count */
             searched_guide_count: number;
             /**
@@ -1560,6 +1603,8 @@ export interface components {
             direction: string;
             /** Mismatches */
             mismatches: number;
+            /** Mit Site Score */
+            mit_site_score?: number | null;
             /** Position 0Based */
             position_0based: number;
             /** Target Sequence */
@@ -1716,6 +1761,10 @@ export interface components {
              * @default 0
              */
             skipped_genes: number;
+            /** Total Rounds */
+            total_rounds?: number | null;
+            /** Total Sequences */
+            total_sequences?: number | null;
         };
         /** ProjectMetadata */
         ProjectMetadata: {
@@ -1873,7 +1922,7 @@ export interface components {
              * Key
              * @enum {string}
              */
-            key: "max_concurrent_tasks" | "worker_threads" | "task_timeout_seconds";
+            key: "max_concurrent_tasks" | "worker_threads" | "task_timeout_seconds" | "task_cleanup_minute_of_day";
             /** Minimum */
             minimum: number;
             /** Restart Required */
@@ -1897,6 +1946,38 @@ export interface components {
             values: {
                 [key: string]: number;
             };
+        };
+        /** SelectionAuditResult */
+        SelectionAuditResult: {
+            /** Bin Backfill Count */
+            bin_backfill_count: number;
+            /** Bin Coverage Fraction */
+            bin_coverage_fraction: number | null;
+            /** Bin Rank 2 Used Count */
+            bin_rank_2_used_count: number;
+            /** Candidate Pool Count */
+            candidate_pool_count: number;
+            /** Cds Selected Count */
+            cds_selected_count: number;
+            /** Diverse Bin Count */
+            diverse_bin_count: number;
+            /** Exclusion Counts */
+            exclusion_counts: [
+                string,
+                number
+            ][];
+            /** Qc Passing Bin Count */
+            qc_passing_bin_count: number;
+            /** Qc Passing Candidate Count */
+            qc_passing_candidate_count: number;
+            /** Selected Bin Ids */
+            selected_bin_ids: string[];
+            /** Selected Unique Bin Count */
+            selected_unique_bin_count: number;
+            /** Selection Strategy */
+            selection_strategy: string;
+            /** Unfilled Quota */
+            unfilled_quota: number;
         };
         /** SkippedTarget */
         SkippedTarget: {
@@ -2717,6 +2798,37 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["DesignTaskSnapshot"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_design_task_api_v1_design_tasks__task_id__delete: {
+        parameters: {
+            query?: never;
+            header?: {
+                Authorization?: string | null;
+            };
+            path: {
+                task_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {

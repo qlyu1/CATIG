@@ -8,7 +8,7 @@ def test_approved_profile_metadata_is_single_source_of_truth() -> None:
     assert reference.id == PROFILE.id
     assert reference.version == PROFILE.version
     assert PROFILE.status == "approved"
-    assert PROFILE.output_schema_version == "1.3"
+    assert PROFILE.output_schema_version == "1.4"
     assert PROFILE.crispritz_version == "2.6.6"
     assert PROFILE.maximum_mismatches == 3
 

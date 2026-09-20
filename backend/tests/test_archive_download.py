@@ -70,6 +70,7 @@ async def test_archive_download_is_authorized_complete_and_temporary(
             readme = archive.read("README.md").decode("utf-8")
             assert task_id in readme
             assert "Results guide" in readme
+            assert "ContextTSS-CRISPR" in readme
             assert "结果说明" in readme
             assert "{{" not in readme
             assert auth["Authorization"].removeprefix("Task ") not in readme
@@ -133,6 +134,27 @@ def test_readme_documents_csv_fields_and_actual_artifacts() -> None:
     assert "excludes backups" in inventory
     assert "not the application database" in inventory
     assert "not guarantee all raw hits" in readme
+    assert "Stage A pool records" in inventory
+    assert "QC-failed candidates" in inventory
+    assert "selected/backup details" not in inventory
+    assert "更新说明文档不会重新计算旧任务" in readme
+
+
+def test_readme_groups_only_published_files_with_separate_language_paragraphs() -> None:
+    readme = render_archive_readme("tsk_0123456789abcdef", [
+        ("result_index", "result-index.sqlite3"),
+        ("guide_details", "guide_details.csv"),
+        ("future_output", "extra.tsv"),
+    ])
+    inventory = readme.split("## 2.", 1)[1].split("## 3.", 1)[0]
+    assert inventory.index("Primary results") < inventory.index("Candidate and selection audit")
+    assert inventory.index("Candidate and selection audit") < inventory.index("Additional files")
+    assert "Settings and provenance" not in inventory
+    assert "gene_summary.csv" not in inventory
+    assert "- `guide_details.csv`\n\n  入选序列明细。" in inventory
+    assert "\n\n  Selected-guide details" in inventory
+    for filename in ("result-index.sqlite3", "guide_details.csv", "extra.tsv"):
+        assert inventory.count(f"`{filename}`") == 1
 
 
 @pytest.mark.asyncio

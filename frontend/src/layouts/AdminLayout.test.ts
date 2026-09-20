@@ -19,7 +19,7 @@ enableAutoUnmount(afterEach)
 
 describe.each(['zh-CN', 'en-US'] as const)('Admin home entry in %s', locale => {
   it('links to the public home while preserving the dashboard link and admin session', async () => {
-    const names = ['home', 'admin-dashboard', 'admin-tasks', 'admin-settings', 'admin-system', 'admin-audit', 'admin-administrators', 'admin-login']
+    const names = ['home', 'methods', 'help', 'license', 'privacy', 'contact', 'admin-dashboard', 'admin-tasks', 'admin-settings', 'admin-system', 'admin-audit', 'admin-administrators', 'admin-login']
     const router = createRouter({
       history: createMemoryHistory(),
       routes: names.map(name => ({ path: name === 'home' ? '/' : `/${name}`, name, component: { template: '<div />' } })),
@@ -34,6 +34,7 @@ describe.each(['zh-CN', 'en-US'] as const)('Admin home entry in %s', locale => {
     expect(link.attributes('href')).toBe('/')
     expect(link.find('svg').exists()).toBe(true)
     expect(wrapper.get('.admin-brand').attributes('href')).toBe('/admin-dashboard')
+    expect(wrapper.get('.admin-brand strong').text()).toBe('ContextTSS-CRISPR')
     expect(wrapper.findAll('.app-footer')).toHaveLength(1)
     expect(wrapper.find('.admin-sidebar .app-footer').exists()).toBe(false)
     expect(wrapper.get('.admin-main > .app-footer a').attributes('href')).toBe('mailto:qlyu@cqu.edu.cn')

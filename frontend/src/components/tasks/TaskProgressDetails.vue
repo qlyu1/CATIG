@@ -40,7 +40,7 @@ const motionEnabled = computed(() => props.task.status === 'running' && !props.r
           </span>
         </h2>
         <h2 v-else-if="scope === 'batch' && details.round_number > 0">
-          {{ $t('task.work.batchRound', { round: formatter.format(details.round_number) }) }}
+          {{ $t(details.total_rounds ? 'task.work.batchRoundTotal' : 'task.work.batchRound', { round: formatter.format(details.round_number), total: formatter.format(details.total_rounds ?? 0) }) }}
         </h2>
         <h2 v-else>
           {{ $t(`task.work.phase.${details.phase}`) }}
@@ -69,7 +69,7 @@ const motionEnabled = computed(() => props.task.status === 'running' && !props.r
       <span v-if="details.round_genes != null">
         {{ $t('task.work.batchGenes', { count: formatter.format(details.round_genes) }) }}
       </span>
-      <span>{{ $t('task.work.scoredSequences', { count: formatter.format(details.assessed_sequences) }) }}</span>
+      <span>{{ $t(details.total_sequences ? 'task.work.scoredSequencesTotal' : 'task.work.scoredSequences', { count: formatter.format(details.assessed_sequences), total: formatter.format(details.total_sequences ?? 0) }) }}</span>
     </div>
     <ol
       v-if="steps.length"

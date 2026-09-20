@@ -330,9 +330,33 @@ def reference_data_dir(tmp_path: Path) -> Path:
             if symbol.casefold() == 'myh7':
                 connection.execute('INSERT INTO fantom_gene_peaks VALUES (?,?,?,?,?)',
                                    (species, gene, f'{species}-myh7-p1', 'ready', 'test_stable_id'))
+    identifier_path = root / 'identifiers/identifiers.sqlite3'
+    identifier_path.parent.mkdir()
+    with sqlite3.connect(identifier_path) as identifiers, sqlite3.connect(gene_catalog_path) as genes:
+        identifiers.executescript('''
+            CREATE TABLE metadata(key TEXT PRIMARY KEY,value TEXT);
+            CREATE TABLE identities(species TEXT,identity TEXT,symbol TEXT);
+            CREATE TABLE identifiers(species TEXT,key TEXT,namespace TEXT,identity TEXT,priority INTEGER,source TEXT);
+            CREATE TABLE targets(species TEXT,identity TEXT,gene_id TEXT,gene_symbol TEXT);
+            CREATE INDEX lookup_key ON identifiers(species,key,priority);
+        ''')
+        identifiers.executemany('INSERT INTO metadata VALUES (?,?)', [
+            ('schema_version', '1'), ('version', '"test"'), ('annotation_sha256', json.dumps('0' * 64)),
+        ])
+        for species, gid, symbol in genes.execute('SELECT species,gene_id,gene_symbol FROM genes'):
+            identifiers.execute('INSERT INTO identities VALUES (?,?,?)', (species, gid, symbol))
+            identifiers.execute('INSERT INTO targets VALUES (?,?,?,?)', (species, gid, gid, symbol))
+            for key in (gid.lower(), symbol.lower()):
+                identifiers.execute('INSERT INTO identifiers VALUES (?,?,?,?,?,?)', (species, key, 'symbol', gid, 1, 'test'))
+        for species, key, gid in [('human', 'p12883', 'ENSG00000092054'), ('human', 'p04637', 'ENSG00000141510'),
+                                  ('mouse', 'q91z83', 'ENSMUSG00000053093')]:
+            identifiers.execute('INSERT INTO identifiers VALUES (?,?,?,?,?,?)', (species, key, 'uniprot', gid, 0, 'test'))
+    resources.append({'id': 'annotation.identifiers', 'kind': 'gene_identifiers', 'version': 'test',
+        'species': ['human', 'mouse'], 'files': [{'path': 'identifiers/identifiers.sqlite3', 'entry_type': 'file',
+        'role': 'query_database', 'size': identifier_path.stat().st_size, 'checksum_status': 'verified', 'sha256': '0' * 64}]})
     manifest = {
         "schema_version": 1,
-        "release_id": "vivo-sgrna-reference-2026.09",
+        "release_id": "contexttss-crispr-reference-2026.09",
         "resources": resources,
     }
     for resource in resources:

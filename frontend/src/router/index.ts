@@ -1,5 +1,6 @@
 import { createRouter, createWebHistory } from 'vue-router'
 
+import { i18n } from '@/i18n'
 import { routes } from '@/router/routes'
 import { useAdminStore } from '@/stores/admin'
 import { pinia } from '@/stores/pinia'
@@ -7,11 +8,12 @@ import { pinia } from '@/stores/pinia'
 export const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
   routes,
-  scrollBehavior: () => ({ top: 0, behavior: 'smooth' }),
+  scrollBehavior: (to, _from, savedPosition) => savedPosition ?? (to.hash ? { el: to.hash, top: 128 } : { top: 0 }),
 })
 
 router.afterEach((to) => {
-  document.title = typeof to.meta.title === 'string' ? `${to.meta.title} · Vivo-sgRNA` : 'Vivo-sgRNA'
+  const productName = i18n.global.t('common.productName')
+  document.title = typeof to.meta.title === 'string' ? `${to.meta.title} · ${productName}` : productName
 })
 
 router.beforeEach(async (to) => {

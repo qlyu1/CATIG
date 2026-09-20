@@ -30,8 +30,8 @@
 
 .admin-panel__heading p {
   margin: 0.2rem 0 0;
-  color: var(--text-soft);
-  font-size: 0.72rem;
+  color: var(--text-muted);
+  font-size: var(--font-size-caption);
   line-height: 1.5;
 }
 
@@ -47,7 +47,8 @@
   width: 100%;
   border-collapse: collapse;
   color: var(--text-muted);
-  font-size: 0.76rem;
+  font-size: var(--font-size-dense);
+  font-variant-numeric: tabular-nums;
   text-align: left;
 }
 
@@ -59,8 +60,8 @@
 }
 
 .admin-table th {
-  color: var(--text-soft);
-  font-size: 0.64rem;
+  color: var(--text-muted);
+  font-size: var(--font-size-caption);
   font-weight: 700;
   letter-spacing: 0.06em;
   text-transform: uppercase;
@@ -78,7 +79,7 @@
 .admin-code {
   color: var(--text-muted);
   font-family: var(--font-mono);
-  font-size: 0.68rem;
+  font-size: var(--font-size-caption);
   overflow-wrap: anywhere;
 }
 
@@ -88,9 +89,15 @@
 
 .admin-pagination {
   display: flex;
+  flex-wrap: wrap;
+  gap: var(--gap-controls);
   justify-content: flex-end;
   padding: 0.9rem 1rem;
   border-top: 1px solid var(--border-subtle);
+}
+
+.admin-pagination .n-pagination {
+  flex-wrap: wrap;
 }
 
 .admin-definition-list {
@@ -111,8 +118,8 @@
 
 .admin-definition-list dt {
   margin-bottom: 0.28rem;
-  color: var(--text-soft);
-  font-size: 0.64rem;
+  color: var(--text-muted);
+  font-size: var(--font-size-caption);
   font-weight: 650;
   letter-spacing: 0.04em;
   text-transform: uppercase;
@@ -121,7 +128,7 @@
 .admin-definition-list dd {
   margin: 0;
   color: var(--text-strong);
-  font-size: 0.78rem;
+  font-size: var(--font-size-dense);
   line-height: 1.5;
   overflow-wrap: anywhere;
 }

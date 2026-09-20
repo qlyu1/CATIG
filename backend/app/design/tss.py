@@ -121,17 +121,11 @@ def resolve_tss(
         attempts=attempts,
         identity_conflicts=identity_conflicts,
     )
-    fallback_reason = {
-        "no_annotated_peak": "FANTOM_ANNOTATION_MISSING",
-        "no_active_tss": "FANTOM_ACTIVITY_INSUFFICIENT",
-        "identity_ambiguous": "FANTOM_IDENTITY_AMBIGUOUS",
-        "invalid_tss_mapping": "FANTOM_TSS_MAPPING_INVALID",
-    }.get(status)
-    # Generic TSS uses the resolved gene ID independently of discarded FANTOM
-    # evidence. Resource/input errors and invalid expression data remain blockers.
-    if custom or fallback_reason is None or not strategy.allow_tss_fallback:
+    # Fallback addresses absent annotation only. Existing but inactive, ambiguous
+    # or unmapped FANTOM evidence must retain its own failure, not be bypassed.
+    if custom or status != "no_annotated_peak" or not strategy.allow_tss_fallback:
         return result
-    result = replace(result, fallback_reason=fallback_reason)
+    result = replace(result, fallback_reason="FANTOM_ANNOTATION_MISSING")
     try:
         if transcripts is None:
             raise TranscriptCatalogUnavailable("Transcript TSS catalog was not initialized")

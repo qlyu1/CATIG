@@ -16,6 +16,7 @@ from app.design.native.build import prepare_binary
 from app.notifications.service import deliver_one_pending_notification
 from app.resources import ReferenceRegistry
 from app.settings import Settings
+from app.tasks.retention import run_due_retention, run_retention_loop
 from app.worker.dispatcher import claim_next_task, interrupt_claimed_task, recover_expired_tasks
 from app.worker.executor import execute_design_task
 from app.worker.heartbeat import remove_heartbeat, write_heartbeat
@@ -142,6 +143,7 @@ async def run_worker(settings: Settings, *, once: bool, worker_id: str) -> str |
         try:
             result = await worker.run_once()
             await deliver_one_pending_notification(worker.database, effective_settings)
+            await run_due_retention(worker.database, effective_settings)
             return result
         finally:
             await worker.close()
@@ -184,10 +186,20 @@ async def run_worker(settings: Settings, *, once: bool, worker_id: str) -> str |
         finally:
             await slot_worker.close()
 
+    async def run_retention() -> None:
+        retention_database = Database(
+            effective_settings.database_url, busy_timeout_ms=effective_settings.sqlite_busy_timeout_ms,
+        )
+        try:
+            await run_retention_loop(retention_database, effective_settings)
+        finally:
+            await retention_database.close()
+
     try:
         async with asyncio.TaskGroup() as group:
             group.create_task(refresh_process_heartbeat())
             group.create_task(run_notifications())
+            group.create_task(run_retention())
             for slot in range(effective_settings.worker_max_concurrent_tasks):
                 group.create_task(run_slot(slot))
     finally:

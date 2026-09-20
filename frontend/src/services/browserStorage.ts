@@ -169,3 +169,15 @@ export function saveTaskHistory(snapshot: DesignTaskSnapshot): Promise<void> {
   const item: StoredTaskHistoryItem = { snapshot, savedAt: new Date().toISOString() }
   return writeValue(TASK_HISTORY_STORE, snapshot.id, item)
 }
+
+export async function removeLocalTask(taskId: string): Promise<void> {
+  const database = await openDatabase()
+  return new Promise((resolve, reject) => {
+    const transaction = database.transaction([TASK_CREDENTIAL_STORE, TASK_HISTORY_STORE], 'readwrite')
+    transaction.objectStore(TASK_CREDENTIAL_STORE).delete(taskId)
+    transaction.objectStore(TASK_HISTORY_STORE).delete(taskId)
+    transaction.oncomplete = () => resolve()
+    transaction.onerror = () => reject(transaction.error ?? new Error('Local task could not be removed'))
+    transaction.onabort = () => reject(transaction.error ?? new Error('Local task removal was aborted'))
+  })
+}

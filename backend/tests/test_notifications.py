@@ -102,6 +102,7 @@ async def test_task_email_is_queued_and_delivered_after_terminal_state(
         assert result is not None
         assert result.status == ("superseded" if scenario == "retry_in_flight" else "sent")
         assert delivered and delivered[0][0] == "researcher@example.org"
+        assert delivered[0][1].startswith("ContextTSS-CRISPR ")
         assert task_id in delivered[0][2]
 
         async with database.sessions() as session:

@@ -10,7 +10,7 @@ from app.design.bed import validate_bed_coordinates
 from app.design.catalog_db import catalog_connection
 from app.design.fantom import FantomCatalog
 from app.design.fantom_identity import FantomIdentityConflict
-from app.design.gene_catalog import GeneCatalog
+from app.design.gene_catalog import MITOCHONDRIAL_TARGET_UNSUPPORTED, GeneCatalog
 from app.design.models import (
     DesignInput,
     KnockoutStrategy,
@@ -67,6 +67,7 @@ class PreflightAnalysis:
 SKIPPABLE_TARGET_ISSUES = frozenset({
     "NO_FANTOM_PEAK", "NO_ACTIVE_TSS", "FANTOM_IDENTITY_AMBIGUOUS",
     "FANTOM_TSS_MAPPING_INVALID", "NO_USABLE_TSS_ANNOTATION", "NO_CODING_CDS",
+    MITOCHONDRIAL_TARGET_UNSUPPORTED,
 })
 
 
@@ -101,6 +102,33 @@ def _analyze_preflight(
     genes: sqlite3.Connection,
     fantom: sqlite3.Connection | None,
 ) -> PreflightAnalysis:
+    excluded_ids = GeneCatalog(resources.gene_catalog, connection=genes).mitochondrial_gene_ids(design_input.organism)
+    excluded = {
+        target.gene_id: TargetPreflightData(
+            target.gene_id, target.gene_symbol, "blocked",
+            "tss" if isinstance(design_input.strategy, RegulatoryStrategy) else "cds",
+            0, 0, issue_code=MITOCHONDRIAL_TARGET_UNSUPPORTED,
+        )
+        for target in design_input.targets if target.gene_id in excluded_ids
+    }
+    supported = design_input.model_copy(update={
+        "targets": [target for target in design_input.targets if target.gene_id not in excluded],
+    })
+    targets, target_findings = (
+        _analyze_supported_targets(supported, resources, genes, fantom) if supported.targets else ((), ())
+    )
+    by_id = {**excluded, **{target.gene_id: target for target in targets}}
+    targets = tuple(by_id[target.gene_id] for target in design_input.targets)
+
+    return _summarize_preflight(design_input, targets, target_findings)
+
+
+def _analyze_supported_targets(
+    design_input: DesignInput,
+    resources: PreflightResourcePaths,
+    genes: sqlite3.Connection,
+    fantom: sqlite3.Connection | None,
+) -> tuple[tuple[TargetPreflightData, ...], tuple[PreflightFindingData, ...]]:
     if isinstance(design_input.strategy, RegulatoryStrategy):
         if design_input.strategy.custom_tss_bed:
             index = (
@@ -118,25 +146,29 @@ def _analyze_preflight(
             except (OSError, ValueError) as error:
                 if isinstance(error, OSError):
                     code = "CUSTOM_TSS_REFERENCE_UNAVAILABLE"
-                return PreflightAnalysis(
-                    findings=(
-                        PreflightFindingData("blocker", code, "Custom TSS BED must match the selected assembly"),
-                    ),
-                    targets=tuple(
+                return (
+                    tuple(
                         TargetPreflightData(t.gene_id, t.gene_symbol, "blocked", "tss", 0, 0, issue_code=code)
                         for t in design_input.targets
                     ),
-                    required_warning_codes=(),
+                    (
+                        PreflightFindingData("blocker", code, "Custom TSS BED must match the selected assembly"),
+                    ),
                 )
-        targets, target_findings = _analyze_regulatory(design_input, resources, genes, fantom)
-    else:
-        targets, target_findings = _analyze_knockout(design_input, resources, genes)
+        return _analyze_regulatory(design_input, resources, genes, fantom)
+    return _analyze_knockout(design_input, resources, genes)
 
+
+def _summarize_preflight(
+    design_input: DesignInput,
+    targets: tuple[TargetPreflightData, ...],
+    target_findings: tuple[PreflightFindingData, ...],
+) -> PreflightAnalysis:
     scope: tuple[PreflightFindingData, ...] = (
         PreflightFindingData(
             severity="info",
             code="CFD_ASSESSMENT_SCOPE",
-            title="CFD reports sequence-based risk; it does not certify biological safety",
+            title="CFD/MIT >=50 and one exact match are QC gates, not biological safety guarantees",
         ),
         PreflightFindingData(
             severity="info",
@@ -177,7 +209,8 @@ def _analyze_preflight(
     if skipped_targets:
         warnings += (PreflightFindingData(
             severity="warning", code="TARGETS_SKIPPED",
-            title="Genes without usable target evidence will be excluded from this task", count=len(skipped_targets),
+            title="Unsupported genes or genes without usable target evidence will be excluded",
+            count=len(skipped_targets),
         ),)
     if ready_count == 0 and not any(finding.severity == "blocker" for finding in target_findings):
         target_findings += (PreflightFindingData(

@@ -1,4 +1,4 @@
-# Vivo-sgRNA v2 设计任务流程
+# ContextTSS-CRISPR v2 设计任务流程
 
 > 状态：Maintained（R1 方案）  
 > 适用范围：普通研究用户的草稿、预检、提交、任务跟踪和结果回流  
@@ -115,30 +115,30 @@ EMPTY → EDITING_EXPERIMENT → RESOLVING_TARGETS
 
 Step 1 在表单上方常驻展示示例选择区，通过浅色背景、图标和场景数量区分于手动填写区域。场景按“设计流程”和“边界检查”分组，支持搜索，展示物种、组装、设计模式及预期检查结果；小屏幕上选择器和加载按钮纵向排列。
 
-- 设计流程：FANTOM 主导活性 TSS、跨版本基因名称、CRISPRa 全部活性 TSS、Human MANE Select、Mouse RefSeq Select、Human GENCODE canonical、Mouse Ensembl canonical、混合来源多基因、自定义 TSS BED、CRISPR-KO 编码区、FANTOM 活性不足后的通用 TSS 回退，共 11 个示例。
-- 边界检查：关闭回退后注释缺失，共 1 个示例，明确标注“预期检查不通过”。
+- 设计流程：FANTOM 主导活性 TSS、跨版本基因名称、CRISPRa 全部活性 TSS、Human MANE Select、Mouse RefSeq Select、Human GENCODE canonical、Mouse Ensembl canonical、混合来源多基因、自定义 TSS BED、CRISPR-KO 编码区，共 10 个示例。
+- 边界检查：FANTOM 活性不足（开启回退也不使用通用 TSS）、关闭回退后注释缺失，共 2 个示例，均预期跳过唯一目标并阻止提交。
 - 加载时填入完整参数并进入基因识别步骤；替换已有草稿前确认，清空旧识别结果、预检查、风险确认和通知邮箱，更新提交幂等键。任务仍需用户识别、检查、确认后提交。
 
-示例配置集中维护在 `frontend/src/constants/designExamples.ts`，中英文说明随界面语言切换。当前 12 个场景已对 `vivo-sgrna-reference-2026.09-tss3` 验证基因识别与预检查；运行结果以服务端当前参考数据为准。服务端未开放的物种、组装或模式对应示例显示为不可用。
+示例配置集中维护在 `frontend/src/constants/designExamples.ts`，中英文说明随界面语言切换。当前 12 个场景已对 `contexttss-crispr-reference-2026.09-tss3` 验证基因识别与预检查；运行结果以服务端当前参考数据为准。服务端未开放的物种、组装或模式对应示例显示为不可用。
 
 ## 6. Step 2：Targets
 
 输入方式在同一工作区切换：
 
-- 粘贴基因符号、Ensembl gene ID 或 UniProt accession。
+- 粘贴基因名称、别名，或 HGNC / MGI 本地映射支持的基因、转录本和蛋白 ID。
 - 导入 UTF-8 TXT、CSV、TSV（最大 2 MB）；Excel 文件另存为 CSV 后导入。
 
-文件在浏览器内读取第一列。首格为 `gene`、`geneName` 或 `gene_name`（大小写不敏感）时跳过表头，否则从首行读取。去除外围空格、空项和重复项后追加到输入框，保留现有内容；基因数量没有固定上限，识别按批次处理并返回完整结果。文件大小、请求体大小和任务并发分别受资源配置约束。用户核对并编辑后点击识别。
+文件选择后直接上传，由后端读取第一列；首格为 `gene`、`geneName` 或 `gene_name`（大小写不敏感）时跳过表头。输入去重后立即展示待识别表格，后端分批返回本地识别结果。手动输入点击识别后追加到结果表格。基因数量没有固定上限，文件大小、请求体大小和任务并发分别受资源配置约束。
 
 每项解析状态：
 
 ```text
-resolved | ambiguous | not_found | invalid | external_lookup_required
+resolved | ambiguous | not_found | invalid | error
 ```
 
-先按所选物种匹配本地 GENCODE；未匹配的 UniProt ID 在线批量转换为基因名称，再匹配本地注释。歧义项由用户改用唯一 Ensembl gene ID；未找到或查询失败的项保留并显示具体原因。
+按所选物种查询本地 GENCODE 与 HGNC / MGI 映射索引。官方名称识别成功但当前注释未收录时单独提示；歧义项由用户改用唯一 Ensembl gene ID，未找到或识别异常项保留并显示原因。PubMed 文献编号不作为基因标识。
 
-识别结果按输入顺序展示为分页表格，包含输入 ID、匹配基因、Ensembl ID 和识别状态；默认每页 20 项，可切换 10/20/50 项。只有所有目标均已识别且至少有一个有效目标时继续，提交时合并指向同一基因的输入。
+识别结果按输入顺序展示为分页表格，包含输入 ID、匹配基因、Ensembl ID 和识别状态；默认每页 20 项，可切换 10/20/50 项。至少有一个有效基因且新增输入已处理时可继续，异常项自动排除；提交时合并指向同一基因的输入。
 
 ## 7. Step 3：Strategy & Preflight
 
@@ -227,7 +227,7 @@ Review 与提交共享同一个不可变规范对象，包含可执行目标和�
 - 首屏展示检查基因、有结果基因、跳过基因和入选 Guide 数；覆盖率以实际执行基因为分母。
 - 基因汇总表每个基因一行，服务端分页，支持每页 20/50/100 项，以及基因名称、Ensembl ID、输入 ID 搜索和结果状态筛选。
 - 状态包括配额满足、配额不足、无可用候选和已跳过；跳过与失败项保留原因。
-- 首选 spacer 来自最终入选排名第 1 的 Guide。点击基因打开详情抽屉，按需加载该基因的入选与备用 Guide、TSS/CDS 证据及脱靶详情。
+- 首选 spacer 来自最终入选排名第 1 的 Guide。点击基因按需查询候选详情，名称旁显示加载状态；有候选时打开详情抽屉，展示入选、备用及 QC 未通过候选、TSS/CDS 证据与脱靶详情。已跳过或没有可展示候选的基因使用原因弹框，已跳过项直接使用列表中的原因，不请求候选数据。详情请求失败保留错误提示和重试入口，与科学筛选结果区分。
 - 摘要与可执行目标按任务规范顺序展示，跳过基因列于末尾。完整候选及原始命中保存在完整数据包中。
 
 ### 10.3 QC

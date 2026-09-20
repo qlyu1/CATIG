@@ -12,6 +12,44 @@ from app.worker.main import check_worker_dependencies, run_worker
 
 
 @pytest.mark.asyncio
+async def test_retention_starts_while_compute_slot_is_busy(
+    tmp_path, reference_data_dir, migrated_database_url, monkeypatch,
+):
+    computing = asyncio.Event()
+    cleaned = asyncio.Event()
+
+    async def busy_slot(self):
+        computing.set()
+        await asyncio.Event().wait()
+
+    async def clean(database, settings):
+        await computing.wait()
+        assert settings.task_retention_days == 30
+        cleaned.set()
+        await asyncio.Event().wait()
+
+    async def no_notification(*args):
+        return None
+
+    monkeypatch.setattr("app.worker.main.DesignWorker.run_once", busy_slot)
+    monkeypatch.setattr("app.worker.main.prepare_binary", lambda *a, **k: tmp_path / "test-search")
+    monkeypatch.setattr("app.worker.main.ReferenceRegistry.file_for", lambda *a, **k: tmp_path / "test-search")
+    monkeypatch.setattr("app.worker.main.deliver_one_pending_notification", no_notification)
+    monkeypatch.setattr("app.worker.main.run_retention_loop", clean)
+    worker = asyncio.create_task(run_worker(Settings(
+        runtime_dir=tmp_path, reference_data_dir=reference_data_dir, database_url=migrated_database_url,
+        task_retention_days=30,
+    ), once=False, worker_id="retention-test"))
+    try:
+        await asyncio.wait_for(cleaned.wait(), timeout=2)
+        assert not worker.done()
+    finally:
+        worker.cancel()
+        await asyncio.gather(worker, return_exceptions=True)
+    assert not list((tmp_path / "worker-heartbeats").glob("*.json"))
+
+
+@pytest.mark.asyncio
 async def test_worker_dependencies_are_available(tmp_path: Path, reference_data_dir: Path) -> None:
     settings = Settings(
         reference_data_dir=reference_data_dir,
@@ -22,7 +60,7 @@ async def test_worker_dependencies_are_available(tmp_path: Path, reference_data_
     health = await check_worker_dependencies(settings)
 
     assert health.ready is True
-    assert health.reference_release_id == "vivo-sgrna-reference-2026.09"
+    assert health.reference_release_id == "contexttss-crispr-reference-2026.09"
     assert health.errors == ()
 
 

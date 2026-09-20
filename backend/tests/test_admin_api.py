@@ -49,6 +49,16 @@ async def test_admin_session_settings_and_logout(
     assert anonymous.json()["code"] == "ADMIN_AUTHENTICATION_REQUIRED"
 
     csrf_token = await login(client)
+    initial_settings = await client.get("/api/v1/admin/settings")
+    cleanup = next(item for item in initial_settings.json()["items"] if item["key"] == "task_cleanup_minute_of_day")
+    assert cleanup["configured"] == 120
+    assert cleanup["restart_required"] is False
+    for invalid_time in (-1, 1440):
+        invalid = await client.patch(
+            "/api/v1/admin/settings", headers={"X-CSRF-Token": csrf_token},
+            json={"values": {"task_cleanup_minute_of_day": invalid_time}},
+        )
+        assert invalid.status_code == 422
     current = await client.get("/api/v1/admin/session")
     assert current.status_code == 200
     assert current.json()["user"]["username"] == USERNAME
@@ -63,7 +73,7 @@ async def test_admin_session_settings_and_logout(
     updated = await client.patch(
         "/api/v1/admin/settings",
         headers={"X-CSRF-Token": csrf_token},
-        json={"values": {"max_concurrent_tasks": 2, "worker_threads": 3}},
+        json={"values": {"max_concurrent_tasks": 2, "worker_threads": 3, "task_cleanup_minute_of_day": 210}},
     )
     assert updated.status_code == 200
     values = {item["key"]: item for item in updated.json()["items"]}
@@ -71,6 +81,8 @@ async def test_admin_session_settings_and_logout(
     assert values["max_concurrent_tasks"]["source"] == "database"
     assert values["worker_threads"]["configured"] == 3
     assert values["worker_threads"]["restart_required"] is True
+    assert values["task_cleanup_minute_of_day"]["effective"] == 210
+    assert values["task_cleanup_minute_of_day"]["restart_required"] is False
 
     database = Database(migrated_database_url)
     try:

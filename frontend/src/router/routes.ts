@@ -42,8 +42,7 @@ export const routes: RouteRecordRaw[] = [
       {
         path: 'contact',
         name: 'contact',
-        component: () => import('@/views/information/InformationView.vue'),
-        props: { page: 'contact' },
+        component: () => import('@/views/information/ContactView.vue'),
         meta: { title: 'Contact' },
       },
       {
@@ -63,6 +62,12 @@ export const routes: RouteRecordRaw[] = [
         name: 'task-workspace',
         component: () => import('@/views/tasks/TaskWorkspaceView.vue'),
         meta: { title: 'Task' },
+      },
+      {
+        path: 'examples/:taskId',
+        name: 'public-example',
+        component: () => import('@/views/tasks/PublicExampleView.vue'),
+        meta: { title: 'Example results' },
       },
       {
         path: 'admin/login',

@@ -4,7 +4,7 @@
 
 ## 支持范围
 
-ContextTSS-CRISPR 面向**人类 hg38** 和**小鼠 mm10** 的 CRISPR 文库设计。当前使用 **SpCas9**，PAM 为 **NGG**。
+CATIG 面向**人类 hg38** 和**小鼠 mm10** 的 CRISPR 文库设计。当前使用 **SpCas9**，PAM 为 **NGG**。
 
 - **CRISPRi/a**：基于细胞或组织背景活跃 TSS 进行设计。
 - **CRISPR-KO**：基于编码序列（CDS）进行设计。

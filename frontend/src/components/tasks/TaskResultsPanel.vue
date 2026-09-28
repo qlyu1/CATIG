@@ -15,10 +15,11 @@ import TaskResultConfiguration from './TaskResultConfiguration.vue'
 const props = defineProps<{
   task: DesignTaskSnapshot; result: ResultOverview; qc: QcDocument; accessToken: string
   downloadingArchive: boolean; archiveErrorCode: string | null
+  publicExample?: boolean
 }>()
 const emit = defineEmits<{ downloadArchive: [] }>()
 const { t, te } = useI18n()
-const browser = useResultBrowser(() => ({ taskId: props.result.task_id, token: props.accessToken }))
+const browser = useResultBrowser(() => ({ taskId: props.result.task_id, token: props.accessToken, publicExample: props.publicExample }))
 const activeTab = ref('results')
 function showGenes(status: ResultGeneStatus) {
   browser.showGenes(status)
@@ -30,7 +31,7 @@ const exportOptions = computed(() => [
   { key: 'guides', label: t('resultBrowser.exportGuides') },
   { key: 'backups', label: t('resultBrowser.exportBackups') },
   { key: 'divider', type: 'divider' },
-  { key: 'archive', label: t('resultBrowser.archive') },
+  { key: 'archive', label: t(props.publicExample ? 'examples.archive' : 'resultBrowser.archive') },
 ])
 function exportSelection(key: string) {
   if (key === 'archive') emit('downloadArchive')

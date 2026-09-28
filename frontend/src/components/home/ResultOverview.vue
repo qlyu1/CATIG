@@ -27,13 +27,17 @@ const outputs = [
         v-for="output in outputs"
         :key="output.key"
       >
-        <NIcon
-          class="result-deliverables__icon"
-          :size="22"
+        <span
+          class="result-deliverables__symbol"
           aria-hidden="true"
         >
-          <component :is="output.icon" />
-        </NIcon>
+          <NIcon
+            class="result-deliverables__icon"
+            :size="20"
+          >
+            <component :is="output.icon" />
+          </NIcon>
+        </span>
         <h3>{{ t(`home.outputs.${output.key}.title`) }}</h3>
         <p>{{ t(`home.outputs.${output.key}.description`) }}</p>
       </li>
@@ -42,22 +46,26 @@ const outputs = [
 </template>
 
 <style scoped>
-.results-overview { margin-block-start: 2rem; padding: 1.75rem 0 0; border-block-start: 1px solid var(--border-subtle); }
-.results-overview__heading { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 0.5rem 2rem; }
+.results-overview { padding: 1.5rem; border: 1px solid var(--border-subtle); border-radius: var(--radius-panel); background: var(--surface-raised); }
+.results-overview__heading { display: grid; gap: 0.35rem; padding-block-end: 1.25rem; border-block-end: 1px solid var(--border-subtle); }
 h2 { margin: 0; color: var(--text-strong); font-size: 1rem; font-weight: 600; }
 .results-overview__heading > p { margin: 0; color: var(--text-muted); font-size: 0.82rem; line-height: 1.75; }
-.result-deliverables { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 2rem; margin: 1.25rem 0 0; padding: 0; list-style: none; }
-.result-deliverables > li { display: grid; grid-template-columns: auto minmax(0, 1fr); align-content: start; gap: 0.65rem 0.85rem; }
+.result-deliverables { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.5rem; margin: 1.25rem 0 0; padding: 0; list-style: none; }
+.result-deliverables > li { display: grid; grid-template-columns: auto minmax(0, 1fr); align-content: start; gap: 0.5rem 0.75rem; }
+.result-deliverables > li + li { padding-inline-start: 1.5rem; border-inline-start: 1px solid var(--border-subtle); }
+.result-deliverables__symbol { display: grid; place-items: center; width: 2.25rem; height: 2.25rem; border-radius: var(--radius-control); background: var(--accent-soft); }
 .result-deliverables__icon { color: var(--accent); }
 h3 { align-self: center; margin: 0; color: var(--text-strong); font-size: 0.92rem; font-weight: 600; }
 .result-deliverables p { grid-column: 2; margin: 0; color: var(--text-muted); font-size: 0.82rem; line-height: 1.8; }
 @media (max-width: 900px) {
-  .result-deliverables { gap: 1.25rem; }
+  .result-deliverables { gap: 1rem; }
+  .result-deliverables > li + li { padding-inline-start: 1rem; }
   .result-deliverables p { grid-column: 1 / -1; }
 }
 @media (max-width: 600px) {
-  .results-overview { padding-block-start: 1.5rem; }
+  .results-overview { padding: 1.25rem; }
   .result-deliverables { grid-template-columns: 1fr; gap: 1.25rem; }
+  .result-deliverables > li + li { padding-inline-start: 0; padding-block-start: 1.25rem; border-inline-start: 0; border-block-start: 1px solid var(--border-subtle); }
   .result-deliverables p { grid-column: 2; }
 }
 </style>

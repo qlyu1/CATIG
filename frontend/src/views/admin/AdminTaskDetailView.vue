@@ -8,6 +8,7 @@ import AdminPageHeader from '@/components/admin/AdminPageHeader.vue'
 import AdminStatePanel from '@/components/admin/AdminStatePanel.vue'
 import AdminStatusTag from '@/components/admin/AdminStatusTag.vue'
 import AdminTaskArtifacts from '@/components/admin/AdminTaskArtifacts.vue'
+import AdminTaskDiagnostic from '@/components/admin/AdminTaskDiagnostic.vue'
 import { useAdminApiError } from '@/composables/useAdminApiError'
 import { useAdminFormatters } from '@/composables/useAdminFormatters'
 import {
@@ -19,6 +20,7 @@ import {
   type AdminTaskDetail,
 } from '@/services/admin'
 import { formatArtifactPreview } from '@/utils/artifactPreview'
+import { algorithmLabel, referenceLabel } from '@/utils/versionLabels'
 
 const { t } = useI18n()
 const route = useRoute()
@@ -75,6 +77,9 @@ async function retryTask(): Promise<void> {
   retrying.value = true
   try {
     detail.value.task = await retryAdminTask(taskId.value)
+    detail.value.error_message = null
+    detail.value.diagnostic_log = null
+    detail.value.diagnostic_log_truncated = false
     message.success(t('admin.tasks.retriedMessage'))
   } catch (error) {
     message.error(t('admin.common.actionError', { code: await capture(error) }))
@@ -134,11 +139,17 @@ onMounted(load)
 <template>
   <section class="admin-page">
     <AdminPageHeader
-      :eyebrow="t('admin.taskDetail.eyebrow')"
       :title="detail?.task.project_name || t('admin.taskDetail.title')"
       :description="taskId"
     >
       <template #actions>
+        <NButton
+          size="small"
+          :loading="loading"
+          @click="load"
+        >
+          {{ t('admin.common.refresh') }}
+        </NButton>
         <RouterLink :to="{ name: 'admin-tasks' }">
           <NButton size="small">
             {{ t('admin.taskDetail.back') }}
@@ -202,12 +213,12 @@ onMounted(load)
                 <div><dt>{{ t('admin.taskDetail.targets') }}</dt><dd>{{ detail.task.target_count }}</dd></div>
                 <div>
                   <dt>{{ t('admin.taskDetail.algorithm') }}</dt><dd class="admin-code">
-                    {{ detail.task.algorithm_profile_id }}@{{ detail.task.algorithm_profile_version }}
+                    {{ algorithmLabel(detail.task.algorithm_profile_id) }} · {{ detail.task.algorithm_profile_version }}
                   </dd>
                 </div>
                 <div>
                   <dt>{{ t('admin.taskDetail.reference') }}</dt><dd class="admin-code">
-                    {{ detail.task.reference_release_id }}
+                    {{ referenceLabel(detail.task.reference_release_id) }}
                   </dd>
                 </div>
                 <div><dt>{{ t('admin.taskDetail.created') }}</dt><dd>{{ formatDate(detail.task.created_at) }}</dd></div>
@@ -226,6 +237,13 @@ onMounted(load)
                 <code v-if="detail.task.diagnostic_id">{{ detail.task.diagnostic_id }}</code>
               </div>
             </NAlert>
+
+            <AdminTaskDiagnostic
+              v-if="retryable || detail.task.diagnostic_id || detail.diagnostic_log"
+              :key="`${taskId}:${detail.task.diagnostic_id}`"
+              :log="detail.diagnostic_log ?? null"
+              :truncated="detail.diagnostic_log_truncated ?? false"
+            />
 
             <article class="admin-panel">
               <header class="admin-panel__heading">
@@ -268,13 +286,13 @@ onMounted(load)
 .admin-page-header a { text-decoration: none; }
 .task-detail-grid, .task-detail-primary { display: grid; gap: 1.25rem; min-width: 0; }
 .task-summary { overflow: hidden; }
-.task-summary__status { display: flex; align-items: center; gap: 0.75rem; padding: 1rem; border-bottom: 1px solid var(--border-subtle); color: var(--text-soft); font-size: 0.68rem; }
+.task-summary__status { display: flex; align-items: center; gap: 0.75rem; padding: 1rem; border-bottom: 1px solid var(--border-subtle); color: var(--text-muted); font-size: 0.75rem; }
 .diagnostic-copy { display: grid; gap: 0.35rem; }
 .diagnostic-copy p { margin: 0; }
-.diagnostic-copy code { font-size: 0.68rem; }
+.diagnostic-copy code { font-size: 0.75rem; }
 .specification-panel { overflow: hidden; }
-.specification-panel summary { padding: 1rem 1.15rem; color: var(--text-strong); font-size: 0.8rem; font-weight: 650; cursor: pointer; }
-.specification-panel pre { max-height: 32rem; margin: 0; padding: 1rem; overflow: auto; border-top: 1px solid var(--border-subtle); background: var(--surface-canvas); color: var(--text-muted); font-family: var(--font-mono); font-size: 0.68rem; line-height: 1.6; }
+.specification-panel summary { padding: 1rem 1.15rem; color: var(--text-strong); font-size: 0.8125rem; font-weight: 650; cursor: pointer; }
+.specification-panel pre { max-height: 32rem; margin: 0; padding: 1rem; overflow: auto; border-top: 1px solid var(--border-subtle); background: var(--surface-canvas); color: var(--text-muted); font-family: var(--font-mono); font-size: 0.75rem; line-height: 1.6; }
 
 @media (min-width: 1680px) {
   .task-detail-grid { grid-template-columns: minmax(0, 1fr) minmax(26rem, 0.48fr); align-items: start; gap: 1rem; }

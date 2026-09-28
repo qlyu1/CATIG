@@ -8,7 +8,7 @@ import re
 import selectors
 import subprocess
 import time
-from collections import defaultdict
+from bisect import insort
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
@@ -217,23 +217,26 @@ def score_crispritz_targets(
     expected_sequences: tuple[str, ...],
     *,
     mismatches: int = 3,
-    maximum_file_bytes: int = 2_000_000_000,
-    maximum_rows: int = 5_000_000,
+    maximum_file_bytes: int | None = None,
+    maximum_rows: int | None = None,
 ) -> dict[str, GuideSpecificity]:
-    if target_path.stat().st_size > maximum_file_bytes:
+    """Score the entire file with bounded per-guide state; explicit caps fail closed."""
+    if maximum_file_bytes is not None and target_path.stat().st_size > maximum_file_bytes:
         raise RuntimeError("CRISPRitz target file exceeds the configured size limit")
     mismatch_scores = _load_score_map(resources.mismatch_scores, maximum_entries=10_000)
     pam_scores = _load_score_map(resources.pam_scores, maximum_entries=1_000)
     expected = set(expected_sequences)
-    sites_by_guide: dict[str, list[OffTargetSite]] = defaultdict(list)
+    summaries = {sequence: _SpecificityAccumulator(mismatches) for sequence in expected}
     with target_path.open(encoding="utf-8", newline="") as handle:
         reader = csv.DictReader(handle, delimiter="\t")
         required_fields = {"crRNA", "DNA", "Chromosome", "Position", "Direction", "Mismatches"}
         if reader.fieldnames is None or not required_fields.issubset(reader.fieldnames):
             raise RuntimeError("CRISPRitz target file has an unsupported schema")
         for row_count, row in enumerate(reader, start=1):
-            if row_count > maximum_rows:
+            if maximum_rows is not None and row_count > maximum_rows:
                 raise RuntimeError("CRISPRitz target file exceeds the configured row limit")
+            if None in row or any(row.get(key) is None for key in required_fields):
+                raise RuntimeError(f"CRISPRitz returned an incomplete or malformed row at line {row_count + 1}")
             guide = row["crRNA"][:20].upper()
             if guide not in expected:
                 raise RuntimeError("CRISPRitz returned an unexpected guide sequence")
@@ -250,7 +253,7 @@ def score_crispritz_targets(
                 mismatch_scores,
                 pam_scores,
             )
-            sites_by_guide[guide].append(
+            summaries[guide].add(
                 OffTargetSite(
                     contig=row["Chromosome"],
                     position_0based=int(row["Position"]),
@@ -263,13 +266,92 @@ def score_crispritz_targets(
             )
 
     return {
-        sequence: _summarize_specificity(
-            sequence,
-            sites_by_guide.get(sequence, []),
-            mismatches=mismatches,
-        )
+        sequence: summaries[sequence].finish(sequence)
         for sequence in expected_sequences
     }
+
+
+class _AccurateSum:
+    """Non-overlapping float partials, rounded only at the final math.fsum.
+
+    Error-free two-sum preserves small risks beside large totals. For finite,
+    nonnegative scores the expansion is bounded by float precision/exponent
+    range, not by the number of hits. Ordinary += or per-chunk sums lose this.
+    """
+
+    def __init__(self) -> None:
+        self.partials: list[float] = []
+
+    def add(self, value: float) -> None:
+        if not math.isfinite(value) or value < 0:
+            raise RuntimeError("CRISPRitz scoring produced an invalid risk value")
+        index = 0
+        for partial in self.partials:
+            if abs(value) < abs(partial):
+                value, partial = partial, value
+            high = value + partial
+            low = partial - (high - value)
+            if low:
+                self.partials[index] = low
+                index += 1
+            value = high
+        self.partials[index:] = [value] if value else []
+
+    def total(self) -> float:
+        return math.fsum(self.partials)
+
+
+def _site_order(site: OffTargetSite) -> tuple[float, str, int, str, str, int]:
+    return (-site.cfd_site_score, site.contig, site.position_0based,
+            site.direction, site.target_sequence, site.mismatches)
+
+
+class _SpecificityAccumulator:
+    """All hits affect scores/counts; only the display evidence is limited to ten."""
+
+    def __init__(self, mismatches: int) -> None:
+        self.counts = [0] * (mismatches + 1)
+        self.cfd = _AccurateSum()
+        self.mit = _AccurateSum()
+        self.intended_cfd = 0.0
+        self.intended_mit = 0.0
+        self.maximum_mit = 0.0
+        self.top: list[OffTargetSite] = []
+
+    def add(self, site: OffTargetSite) -> None:
+        self.counts[site.mismatches] += 1
+        self.cfd.add(site.cfd_site_score)
+        self.mit.add(site.mit_site_score)
+        if site.mismatches == 0:
+            self.intended_cfd = max(self.intended_cfd, site.cfd_site_score)
+            self.intended_mit = max(self.intended_mit, site.mit_site_score)
+        else:
+            self.maximum_mit = max(self.maximum_mit, site.mit_site_score)
+            if len(self.top) < 10 or _site_order(site) < _site_order(self.top[-1]):
+                insort(self.top, site, key=_site_order)
+                del self.top[10:]
+
+    def finish(self, sequence: str) -> GuideSpecificity:
+        exact = self.counts[0]
+        risk = max(0.0, self.cfd.total() - self.intended_cfd)
+        mit_risk = max(0.0, (self.mit.total() - self.intended_mit) / 100.0)
+        cfd_specificity = 100.0 / (1.0 + risk)
+        mit_specificity = 100.0 / (1.0 + mit_risk)
+        return GuideSpecificity(
+            sequence=sequence,
+            site_count=max(0, sum(self.counts) - bool(exact)),
+            exact_site_count=exact,
+            exact_additional_loci=max(0, exact - 1),
+            mismatch_site_counts=tuple(self.counts),
+            cfd_risk_sum=risk,
+            cfd_specificity_score=cfd_specificity,
+            maximum_off_target_cfd=self.top[0].cfd_site_score if self.top else 0.0,
+            top_off_targets=tuple(self.top),
+            passed=exact == 1 and cfd_specificity >= MINIMUM_CFD_SCORE and mit_specificity >= MINIMUM_MIT_SCORE,
+            mit_risk_sum=mit_risk,
+            mit_specificity_score=mit_specificity,
+            maximum_off_target_mit=self.maximum_mit,
+        )
 
 
 def cfd_site_score(
@@ -380,44 +462,7 @@ def _summarize_specificity(
     *,
     mismatches: int,
 ) -> GuideSpecificity:
-    exact_sites = sum(site.mismatches == 0 for site in sites)
-    mismatch_counts = tuple(
-        sum(site.mismatches == mismatch_count for site in sites) for mismatch_count in range(mismatches + 1)
-    )
-    exact_scores = sorted(
-        (site.cfd_site_score for site in sites if site.mismatches == 0),
-        reverse=True,
-    )
-    intended_score = exact_scores[0] if exact_scores else 0.0
-    # Native parallel searches may emit the same hit set in different orders.
-    risk_sum = max(0.0, math.fsum(site.cfd_site_score for site in sites) - intended_score)
-    specificity = 100.0 / (1.0 + risk_sum)
-    intended_mit = max((site.mit_site_score for site in sites if site.mismatches == 0), default=0.0)
-    mit_risk = max(0.0, (math.fsum(site.mit_site_score for site in sites) - intended_mit) / 100.0)
-    mit_specificity = 100.0 / (1.0 + mit_risk)
-    off_target_sites = sorted(
-        (site for site in sites if site.mismatches > 0),
-        key=lambda site: (
-            -site.cfd_site_score,
-            site.contig,
-            site.position_0based,
-            site.direction,
-            site.target_sequence,
-            site.mismatches,
-        ),
-    )
-    return GuideSpecificity(
-        sequence=sequence,
-        site_count=max(0, len(sites) - (1 if exact_sites else 0)),
-        exact_site_count=exact_sites,
-        exact_additional_loci=max(0, exact_sites - 1),
-        mismatch_site_counts=mismatch_counts,
-        cfd_risk_sum=risk_sum,
-        cfd_specificity_score=specificity,
-        maximum_off_target_cfd=(off_target_sites[0].cfd_site_score if off_target_sites else 0.0),
-        top_off_targets=tuple(off_target_sites[:10]),
-        passed=exact_sites == 1 and specificity >= MINIMUM_CFD_SCORE and mit_specificity >= MINIMUM_MIT_SCORE,
-        mit_risk_sum=mit_risk,
-        mit_specificity_score=mit_specificity,
-        maximum_off_target_mit=max((site.mit_site_score for site in sites if site.mismatches > 0), default=0.0),
-    )
+    accumulator = _SpecificityAccumulator(mismatches)
+    for site in sites:
+        accumulator.add(site)
+    return accumulator.finish(sequence)

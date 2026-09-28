@@ -2,6 +2,7 @@
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { DesignTaskSnapshot, ResultOverview } from '@/services/tasks'
+import { algorithmLabel, referenceLabel } from '@/utils/versionLabels'
 
 const props = defineProps<{ task: DesignTaskSnapshot; result: ResultOverview }>()
 const { locale } = useI18n()
@@ -24,8 +25,8 @@ const createdAt = computed(() => new Intl.DateTimeFormat(locale.value, {
     <section>
       <h2>{{ $t('resultBrowser.methods') }}</h2>
       <dl>
-        <div><dt>{{ $t('task.algorithm') }}</dt><dd><code>{{ task.algorithm_profile_id }} · {{ task.algorithm_profile_version }}</code></dd></div>
-        <div><dt>{{ $t('task.reference') }}</dt><dd><code>{{ task.reference_release_id }}</code></dd></div>
+        <div><dt>{{ $t('task.algorithm') }}</dt><dd><code>{{ algorithmLabel(task.algorithm_profile_id) }} · {{ task.algorithm_profile_version }}</code></dd></div>
+        <div><dt>{{ $t('task.reference') }}</dt><dd><code>{{ referenceLabel(task.reference_release_id) }}</code></dd></div>
         <div><dt>{{ $t('task.results.offTargetEngine') }}</dt><dd>{{ result.off_target.engine }} {{ result.off_target.engine_version }} · {{ result.off_target.score_model }}</dd></div>
         <div><dt>{{ $t('task.results.mismatchScope') }}</dt><dd>0–{{ result.off_target.maximum_mismatches }}</dd></div>
         <div><dt>{{ $t('task.results.guidesSearched') }}</dt><dd>{{ result.off_target.status === 'not_run' ? $t('task.results.qc.checkStatus.not_run') : result.off_target.searched_guide_count.toLocaleString() }}</dd></div>

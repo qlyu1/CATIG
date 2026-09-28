@@ -129,7 +129,7 @@ class ReferenceDataBuilderTests(unittest.TestCase):
                 "--schema",
                 str(
                     Path(__file__).parents[1]
-                    / "reference-data/manifests/resource-manifest.schema.json"
+                    / "scripts/data/resource-manifest.schema.json"
                 ),
                 *extra,
             ]
@@ -193,7 +193,7 @@ class ReferenceDataBuilderTests(unittest.TestCase):
                 "--schema",
                 str(
                     Path(__file__).parents[1]
-                    / "reference-data/manifests/resource-manifest.schema.json"
+                    / "scripts/data/resource-manifest.schema.json"
                 ),
             ]
         )

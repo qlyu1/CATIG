@@ -194,6 +194,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/tasks/{task_id}/example": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Update Task Example */
+        patch: operations["update_task_example_api_v1_admin_tasks__task_id__example_patch"];
+        trace?: never;
+    };
     "/api/v1/admin/tasks/{task_id}/retry": {
         parameters: {
             query?: never;
@@ -492,6 +509,108 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/examples": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Examples */
+        get: operations["list_examples_api_v1_examples_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/examples/{task_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Example */
+        get: operations["read_example_api_v1_examples__task_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/examples/{task_id}/archive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Example Archive */
+        get: operations["example_archive_api_v1_examples__task_id__archive_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/examples/{task_id}/result/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Example Csv */
+        get: operations["example_csv_api_v1_examples__task_id__result_export_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/examples/{task_id}/result/genes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Example Genes */
+        get: operations["example_genes_api_v1_examples__task_id__result_genes_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/examples/{task_id}/result/genes/{gene_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Example Gene */
+        get: operations["example_gene_api_v1_examples__task_id__result_genes__gene_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/expression-contexts": {
         parameters: {
             query?: never;
@@ -681,6 +800,13 @@ export interface components {
         AdminTaskDetailResponse: {
             /** Artifacts */
             artifacts: components["schemas"]["TaskArtifactSummary"][];
+            /** Diagnostic Log */
+            diagnostic_log?: string | null;
+            /**
+             * Diagnostic Log Truncated
+             * @default false
+             */
+            diagnostic_log_truncated: boolean;
             /** Error Message */
             error_message: string | null;
             /** Specification */
@@ -723,6 +849,11 @@ export interface components {
             error_message?: string | null;
             /** Id */
             id: string;
+            /**
+             * Is Example
+             * @default false
+             */
+            is_example: boolean;
             mode: components["schemas"]["CrisprMode"];
             /**
              * Progress
@@ -1128,6 +1259,11 @@ export interface components {
              * Format: date-time
              */
             updated_at: string;
+        };
+        /** ExampleUpdateRequest */
+        ExampleUpdateRequest: {
+            /** Is Example */
+            is_example: boolean;
         };
         /** Experiment */
         Experiment: {
@@ -1772,6 +1908,17 @@ export interface components {
             description?: string | null;
             /** Name */
             name: string;
+        };
+        /** PublicExampleDetail */
+        PublicExampleDetail: {
+            qc: components["schemas"]["QcDocument"];
+            result: components["schemas"]["ResultOverview"];
+            task: components["schemas"]["DesignTaskSnapshot"];
+        };
+        /** PublicExampleList */
+        PublicExampleList: {
+            /** Items */
+            items: components["schemas"]["DesignTaskSnapshot"][];
         };
         /** QcCheck */
         QcCheck: {
@@ -2525,6 +2672,7 @@ export interface operations {
                 page_size?: number;
                 status?: components["schemas"]["TaskStatus"] | null;
                 query?: string;
+                is_example?: boolean | null;
             };
             header?: never;
             path?: never;
@@ -2636,6 +2784,45 @@ export interface operations {
         responses: {
             /** @description Successful Response */
             202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminTaskSummary"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_task_example_api_v1_admin_tasks__task_id__example_patch: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-CSRF-Token"?: string | null;
+            };
+            path: {
+                task_id: string;
+            };
+            cookie?: {
+                vivo_sgrna_admin_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExampleUpdateRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -3230,6 +3417,186 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DesignTaskSnapshot"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_examples_api_v1_examples_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicExampleList"];
+                };
+            };
+        };
+    };
+    read_example_api_v1_examples__task_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                task_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicExampleDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    example_archive_api_v1_examples__task_id__archive_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                task_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    example_csv_api_v1_examples__task_id__result_export_get: {
+        parameters: {
+            query?: {
+                kind?: "genes" | "guides";
+                include_backups?: boolean;
+            };
+            header?: never;
+            path: {
+                task_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    example_genes_api_v1_examples__task_id__result_genes_get: {
+        parameters: {
+            query?: {
+                q?: string;
+                status?: "all" | "designed" | "partial" | "failed" | "skipped";
+                page?: number;
+                page_size?: number;
+            };
+            header?: never;
+            path: {
+                task_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GeneResultPage"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    example_gene_api_v1_examples__task_id__result_genes__gene_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                task_id: string;
+                gene_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GeneDesignResult"];
                 };
             };
             /** @description Validation Error */

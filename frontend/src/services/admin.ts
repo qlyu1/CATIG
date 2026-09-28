@@ -56,12 +56,14 @@ export function getAdminTasks(parameters: {
   pageSize?: number
   status?: string
   query?: string
+  isExample?: boolean
 } = {}): Promise<AdminTaskList> {
   const query = new URLSearchParams()
   if (parameters.page) query.set('page', String(parameters.page))
   if (parameters.pageSize) query.set('page_size', String(parameters.pageSize))
   if (parameters.status) query.set('status', parameters.status)
   if (parameters.query) query.set('query', parameters.query)
+  if (parameters.isExample !== undefined) query.set('is_example', String(parameters.isExample))
   const suffix = query.size > 0 ? `?${query.toString()}` : ''
   return apiFetch<AdminTaskList>(`/api/v1/admin/tasks${suffix}`, adminRequest())
 }
@@ -71,6 +73,11 @@ export function getAdminTask(taskId: string): Promise<AdminTaskDetail> {
     `/api/v1/admin/tasks/${encodeURIComponent(taskId)}`,
     adminRequest(),
   )
+}
+
+export function setAdminTaskExample(taskId: string, isExample: boolean): Promise<AdminTask> {
+  return apiFetch(`/api/v1/admin/tasks/${encodeURIComponent(taskId)}/example`,
+    adminWriteRequest({ method: 'PATCH', body: JSON.stringify({ is_example: isExample }) }))
 }
 
 export function cancelAdminTask(taskId: string): Promise<AdminTask> {

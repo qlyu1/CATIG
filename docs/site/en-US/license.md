@@ -4,13 +4,13 @@ Separate terms apply to the online service, original source code and documentati
 
 ## Online service
 
-The ContextTSS-CRISPR online service is free for non-commercial use. For commercial use of the hosted computational service, please [contact us](/contact) to discuss licensing.
+The CATIG online service is free for non-commercial use. For commercial use of the hosted computational service, please [contact us](/contact) to discuss licensing.
 
 ## Original source code · MIT License
 
 © 2026 Lv Qing. Developed and maintained by Lv Qing Lab.
 
-Original ContextTSS-CRISPR source code is licensed under the MIT License, permitting use, modification and redistribution, including commercial use, under its terms. Online service restrictions do not change rights granted by the code license.
+Original CATIG source code is licensed under the MIT License, permitting use, modification and redistribution, including commercial use, under its terms. Online service restrictions do not change rights granted by the code license.
 
 [MIT License](https://opensource.org/license/mit)
 

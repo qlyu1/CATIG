@@ -36,7 +36,6 @@ onMounted(load)
 <template>
   <section class="admin-page">
     <AdminPageHeader
-      :eyebrow="t('admin.administrators.eyebrow')"
       :title="t('admin.administrators.title')"
       :description="t('admin.administrators.description')"
     >
@@ -115,9 +114,9 @@ onMounted(load)
 <style scoped>
 .admin-table td:first-child { display: flex; align-items: center; gap: 0.5rem; color: var(--text-strong); }
 .admin-cli-note { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 1rem 1.1rem; border: 1px solid color-mix(in srgb, var(--accent) 18%, transparent); border-radius: var(--radius-card); background: color-mix(in srgb, var(--accent-soft) 38%, transparent); }
-.admin-cli-note strong { color: var(--text-strong); font-size: 0.78rem; }
-.admin-cli-note p { margin: 0.2rem 0 0; color: var(--text-muted); font-size: 0.7rem; }
-.admin-cli-note code { flex: 0 0 auto; padding: 0.45rem 0.6rem; border-radius: var(--radius-control); background: var(--surface-raised); color: var(--accent); font-size: 0.66rem; }
+.admin-cli-note strong { color: var(--text-strong); font-size: 0.8125rem; }
+.admin-cli-note p { margin: 0.2rem 0 0; color: var(--text-muted); font-size: 0.75rem; }
+.admin-cli-note code { flex: 0 0 auto; padding: 0.45rem 0.6rem; border-radius: var(--radius-control); background: var(--surface-raised); color: var(--accent); font-size: 0.75rem; }
 
 @media (max-width: 680px) {
   .admin-cli-note { align-items: flex-start; flex-direction: column; }

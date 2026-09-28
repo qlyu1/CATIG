@@ -44,6 +44,7 @@ class DesignTaskRecord(Base):
     public_id: Mapped[str] = mapped_column(String(80), unique=True, nullable=False)
     preflight_id: Mapped[int] = mapped_column(ForeignKey("design_preflights.id", ondelete="RESTRICT"), nullable=False)
     status: Mapped[str] = mapped_column(String(32), nullable=False)
+    is_example: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default=text("0"))
     stage: Mapped[str | None] = mapped_column(String(64))
     progress: Mapped[float] = mapped_column(Float, nullable=False)
     progress_details: Mapped[dict[str, Any] | None] = mapped_column(JSON, nullable=True)
@@ -68,6 +69,7 @@ class DesignTaskRecord(Base):
     updated_at_ms: Mapped[int] = mapped_column(nullable=False)
 
     __table_args__ = (
+        Index("ix_design_tasks_example_created", "is_example", "created_at_ms"),
         Index("ix_design_tasks_status_created", "status", "created_at_ms"),
         Index("ix_design_tasks_status_lease", "status", "lease_expires_at_ms"),
     )

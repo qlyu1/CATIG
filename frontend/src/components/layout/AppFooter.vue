@@ -4,19 +4,29 @@ import { useI18n } from 'vue-i18n'
 
 import LogoMark from '@/components/common/LogoMark.vue'
 
+defineProps<{ compact?: boolean }>()
 const { t } = useI18n()
 </script>
 
 <template>
-  <footer class="app-footer">
-    <div class="app-footer__brand">
+  <footer
+    class="app-footer"
+    :class="{ 'app-footer--compact': compact }"
+  >
+    <div
+      v-if="!compact"
+      class="app-footer__brand"
+    >
       <LogoMark class="app-footer__logo" />
       <div>
         <span class="app-footer__name">{{ t('common.productName') }}</span>
         <p>{{ t('home.researchNote') }}</p>
       </div>
     </div>
-    <div class="app-footer__credits">
+    <div
+      v-if="!compact"
+      class="app-footer__credits"
+    >
       <span class="app-footer__team">Lyu Lab</span>
       <address class="app-footer__address">
         Medical Research Center, Chongqing Academy of Medical Sciences, Chongqing General Hospital, Chongqing University, Chongqing, China
@@ -35,7 +45,7 @@ const { t } = useI18n()
     >
       <div class="app-footer__links">
         <RouterLink
-          v-for="page in ['methods', 'help', 'license', 'privacy', 'contact']"
+          v-for="page in (compact ? ['help', 'contact'] : ['methods', 'help', 'license', 'privacy', 'contact'])"
           :key="page"
           :to="{ name: page }"
         >
@@ -44,8 +54,11 @@ const { t } = useI18n()
       </div>
     </nav>
     <div class="app-footer__bottom">
-      <span class="app-footer__copyright">© 2026 Lv Qing</span>
-      <div class="app-footer__licenses">
+      <span class="app-footer__copyright">© 2026 Qing Lyu</span>
+      <div
+        v-if="!compact"
+        class="app-footer__licenses"
+      >
         <a
           href="https://opensource.org/license/mit"
           target="_blank"
@@ -93,4 +106,9 @@ const { t } = useI18n()
   .app-footer__links { gap: 0.25rem 1.5rem; }
   .app-footer__bottom { align-items: flex-start; flex-direction: column; }
 }
+.app-footer.app-footer--compact { width: min(100%, var(--admin-page-width, 82rem)); margin-inline: auto; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "bottom navigation"; align-items: center; gap: 0.5rem 1rem; margin-block-start: 2rem; padding-block: 1rem 0; }
+.app-footer--compact .app-footer__navigation { padding: 0; }
+.app-footer--compact .app-footer__bottom { margin: 0; padding: 0; border: 0; font-size: 0.75rem; }
+.app-footer--compact .app-footer__links { gap: 0.75rem; }
+.app-footer--compact .app-footer__links a { font-size: 0.75rem; }
 </style>

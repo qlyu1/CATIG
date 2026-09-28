@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Verify the Vivo-sgRNA v2 reference-data manifest."""
+"""Verify the CATIG reference-data manifest and runtime resources."""
 
 from __future__ import annotations
 
@@ -65,6 +65,7 @@ def verify_manifest(
     *,
     deep: bool = False,
     require_complete: bool = False,
+    require_ready: bool = False,
     small_file_limit: int = DEFAULT_SMALL_FILE_LIMIT,
 ) -> dict[str, Any]:
     issues: list[dict[str, str]] = []
@@ -176,11 +177,15 @@ def verify_manifest(
         except (OSError, sqlite3.Error, ValueError, KeyError, StopIteration):
             issues.append({'path': 'annotation.identifiers', 'code': 'IDENTIFIER_DATABASE_INVALID'})
 
+    if require_ready:
+        issues.extend(verify_runtime_resources(resources, reference_root, deep=deep))
+
     return {
         "valid": not issues,
         "release_id": manifest.get("release_id"),
         "deep": deep,
         "require_complete": require_complete,
+        "require_ready": require_ready,
         "resource_count": len(resources),
         "declared_path_count": len(seen_paths),
         "issues": issues,
@@ -189,23 +194,111 @@ def verify_manifest(
     }
 
 
+def verify_runtime_resources(resources: list, root: Path, *, deep: bool) -> list[dict[str, str]]:
+    """Check application requirements in addition to the declared file checksums."""
+    required = {
+        'genome.human.hg38': {'fasta', 'fai'},
+        'genome.mouse.mm10': {'fasta', 'fai'},
+        'annotation.gencode': {'query_database', 'human_gtf', 'mouse_gtf', 'tss_sources'},
+        'annotation.identifiers': {'query_database'},
+        'expression.fantom5': {'query_database', 'human_tpm_matrix', 'mouse_tpm_matrix',
+                               'human_sample_catalog', 'mouse_sample_catalog', 'liftover_audit'},
+        'liftover.ucsc': {'binary', 'human_chain', 'mouse_chain'},
+        'offtarget.crispritz.2-6-6': {'search_binary', 'tool_distribution', 'cfd_mismatch_parameters',
+                                    'cfd_pam_parameters', 'pam_definition', 'human_search_genome', 'mouse_search_genome'},
+    }
+    entries = {(r.get('id'), f.get('role')): f for r in resources if isinstance(r, dict)
+               for f in r.get('files', []) if isinstance(f, dict)}
+    issues = []
+    for resource, roles in required.items():
+        for role in sorted(roles):
+            if (resource, role) not in entries:
+                issues.append({'path': f'{resource}/{role}', 'code': 'REQUIRED_RESOURCE_ROLE_MISSING'})
+    if issues:
+        return issues
+
+    def path(resource, role):
+        return safe_resource_path(root, entries[(resource, role)]['path'])
+
+    for resource, tables in {
+        'annotation.gencode': ('genes', 'transcripts', 'cds', 'transcript_tss', 'transcript_tss_sources',
+                               'fantom_gene_peaks', 'fantom_identity_audit'),
+        'annotation.identifiers': ('identities', 'identifiers', 'targets', 'metadata'),
+        'expression.fantom5': ('peaks', 'samples', 'contexts', 'metadata'),
+    }.items():
+        try:
+            database = path(resource, 'query_database')
+            with closing(sqlite3.connect(database.as_uri() + '?mode=ro', uri=True)) as db:
+                existing = {row[0] for row in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+                if not set(tables).issubset(existing):
+                    raise ValueError('Missing database tables')
+                if deep and db.execute('PRAGMA integrity_check').fetchone()[0] != 'ok':
+                    raise ValueError('Invalid database')
+                species_tables = {'annotation.gencode': ('genes', 'transcripts', 'cds', 'fantom_gene_peaks', 'transcript_tss'),
+                                  'annotation.identifiers': ('targets',),
+                                  'expression.fantom5': ('samples', 'contexts', 'peaks')}[resource]
+                for species in ('human', 'mouse'):
+                    for species_table in species_tables:
+                        if not db.execute(f'SELECT 1 FROM {species_table} WHERE species=? LIMIT 1', (species,)).fetchone():
+                            raise ValueError(f'Missing {species} records in {species_table}')
+                if resource == 'annotation.gencode':
+                    for species, source, assembly in [('human', 'mane_select', 'hg38'),
+                            ('human', 'gencode_canonical', 'hg38'), ('mouse', 'refseq_select', 'mm10'),
+                            ('mouse', 'ensembl_canonical', 'mm10')]:
+                        if not db.execute("SELECT 1 FROM transcript_tss_sources WHERE species=? AND source=? AND assembly=? AND status='ready'",
+                                          (species, source, assembly)).fetchone():
+                            raise ValueError(f'Missing TSS source: {source}')
+                if resource == 'expression.fantom5':
+                    import numpy as np
+                    for species in ('human', 'mouse'):
+                        matrix = np.load(path(resource, f'{species}_tpm_matrix'), mmap_mode='r', allow_pickle=False)
+                        peaks = db.execute('SELECT COUNT(*),MAX(matrix_row) FROM peaks WHERE species=?', (species,)).fetchone()
+                        samples = db.execute('SELECT COUNT(*),MAX(sample_index) FROM samples WHERE species=?', (species,)).fetchone()
+                        catalog = json.loads(path(resource, f'{species}_sample_catalog').read_text())
+                        if (not peaks[0] or matrix.dtype != np.float32 or matrix.shape != (peaks[0], samples[0])
+                                or peaks[1] != peaks[0] - 1 or samples[1] != samples[0] - 1
+                                or len(catalog['samples']) != samples[0]):
+                            raise ValueError(f'{species} expression matrix/catalog mismatch')
+                        del matrix
+        except (OSError, sqlite3.Error, ValueError, KeyError, TypeError) as error:
+            issues.append({'path': resource, 'code': 'RUNTIME_DATABASE_INVALID', 'detail': str(error)})
+    try:
+        tool = path('offtarget.crispritz.2-6-6', 'tool_distribution')
+        # Keep this list aligned with the native compiler's source inputs.
+        names = ('main.cpp', 'profiling.cpp', 'guide_searching.cpp', 'pam_searching.cpp',
+                 'pre_computation.cpp', 'reading.cpp', 'analysis.cpp', 'include/crispritz.h')
+        if not (tool / 'LICENSE').is_file() or any(not (tool / 'sourceCode/CRISPRofiler' / n).is_file() for n in names):
+            raise ValueError('CRISPRitz sources or license missing')
+        for species, assembly in [('human', 'hg38'), ('mouse', 'mm10')]:
+            search = path('offtarget.crispritz.2-6-6', f'{species}_search_genome')
+            with path(f'genome.{species}.{assembly}', 'fai').open() as stream:
+                names = {line.split('\t')[0] for line in stream if line.strip()}
+            if not names or {p.stem for p in search.glob('*.fa')} != names:
+                raise ValueError(f'Search genome contigs differ from {assembly} FASTA')
+    except (OSError, ValueError) as error:
+        issues.append({'path': 'offtarget.crispritz.2-6-6', 'code': 'SEARCH_REFERENCE_INVALID', 'detail': str(error)})
+    return issues
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--reference-root", type=Path, default=DEFAULT_REFERENCE_ROOT)
-    parser.add_argument("--manifest", type=Path, default=DEFAULT_MANIFEST)
+    parser.add_argument("--manifest", type=Path, help="Default: <reference-root>/manifests/resources.json")
     parser.add_argument("--deep", action="store_true", help="hash every verified resource")
-    parser.add_argument("--require-complete", action="store_true", help="fail when any checksum is pending")
+    parser.add_argument("--require-complete", action="store_true", help="require all runtime resources, database tables, species and verified checksum metadata")
     return parser
 
 
 def main(argv: Iterable[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
-    manifest = json.loads(args.manifest.read_text(encoding="utf-8"))
+    manifest_path = args.manifest or args.reference_root / 'manifests/resources.json'
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
     report = verify_manifest(
         manifest,
         args.reference_root,
         deep=args.deep,
         require_complete=args.require_complete,
+        require_ready=args.require_complete,
     )
     print(json.dumps(report, indent=2))
     return 0 if report["valid"] else 1

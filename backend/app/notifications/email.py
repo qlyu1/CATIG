@@ -11,12 +11,14 @@ class EmailDeliveryError(RuntimeError):
     pass
 
 
-def _send_message(config: EmailConfig, recipient: str, subject: str, body: str) -> None:
+def _send_message(config: EmailConfig, recipient: str, subject: str, body: str, html_body: str | None = None) -> None:
     message = EmailMessage()
     message["From"] = config.smtp_sender
     message["To"] = recipient
     message["Subject"] = subject
     message.set_content(body)
+    if html_body is not None:
+        message.add_alternative(html_body, subtype="html")
 
     smtp_class = smtplib.SMTP_SSL if config.smtp_use_ssl else smtplib.SMTP
     try:
@@ -30,7 +32,9 @@ def _send_message(config: EmailConfig, recipient: str, subject: str, body: str) 
         raise EmailDeliveryError("SMTP delivery failed") from error
 
 
-async def send_message(config: EmailConfig, recipient: str, subject: str, body: str) -> None:
+async def send_message(
+    config: EmailConfig, recipient: str, subject: str, body: str, *, html_body: str | None = None
+) -> None:
     if config.status != "ready":
         raise EmailDeliveryError("email delivery is not configured")
-    await asyncio.to_thread(_send_message, config, recipient, subject, body)
+    await asyncio.to_thread(_send_message, config, recipient, subject, body, html_body)

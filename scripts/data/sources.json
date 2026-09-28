@@ -1,0 +1,348 @@
+{
+  "schema_version": 1,
+  "kind": "reference_download_catalog",
+  "notes": "CRISPRitz directory 2.6.6 is a historical runtime identifier. Source bytes are pinned to the verified upstream commit matching the existing application. Missing expected checksums are recorded after HTTPS download, not claimed as upstream verification.",
+  "release_metadata": {
+    "human_mane": {
+      "release": "1.5",
+      "assembly": "GRCh38",
+      "assembly_report": "GCF_000001405.40",
+      "upstream_refseq_annotation": "GCF_000001405.40-RS_2025_08",
+      "upstream_ensembl_release": 116
+    },
+    "mouse_refseq": {
+      "release": "108.20200622",
+      "assembly": "GRCm38.p6",
+      "assembly_accession": "GCF_000001635.26",
+      "local_assembly": "mm10"
+    },
+    "mouse_canonical": {
+      "ensembl_release": 100,
+      "assembly": "GRCm38.p6",
+      "gencode_release": "M25",
+      "release_relationship_url": "https://www.gencodegenes.org/mouse/releases.html"
+    }
+  },
+  "sources": [
+    {
+      "role": "human_genome",
+      "group": "core",
+      "path": "genomes/hg38.fa.gz",
+      "url": "https://hgdownload.soe.ucsc.edu/goldenPath/hg38/bigZips/hg38.fa.gz",
+      "version": "hg38"
+    },
+    {
+      "role": "human_gtf",
+      "group": "core",
+      "path": "annotations/gencode.v48.annotation.gtf.gz",
+      "url": "https://ftp.ebi.ac.uk/pub/databases/gencode/Gencode_human/release_48/gencode.v48.annotation.gtf.gz",
+      "version": "GENCODE v48"
+    },
+    {
+      "role": "human_chain",
+      "group": "core",
+      "path": "liftover/hg19ToHg38.over.chain.gz",
+      "url": "https://hgdownload.soe.ucsc.edu/goldenPath/hg19/liftOver/hg19ToHg38.over.chain.gz",
+      "version": "hg19-to-hg38"
+    },
+    {
+      "role": "human_fantom_ann",
+      "group": "fantom",
+      "path": "fantom5/human/hg19.cage_peak_phase1and2combined_ann.txt.gz",
+      "url": "https://fantom.gsc.riken.jp/5/datafiles/latest/extra/CAGE_peaks/hg19.cage_peak_phase1and2combined_ann.txt.gz",
+      "version": "FANTOM5 phase1and2combined"
+    },
+    {
+      "role": "human_fantom_coord",
+      "group": "fantom",
+      "path": "fantom5/human/hg19.cage_peak_phase1and2combined_coord.bed.gz",
+      "url": "https://fantom.gsc.riken.jp/5/datafiles/latest/extra/CAGE_peaks/hg19.cage_peak_phase1and2combined_coord.bed.gz",
+      "version": "FANTOM5 phase1and2combined"
+    },
+    {
+      "role": "human_fantom_tpm",
+      "group": "fantom",
+      "path": "fantom5/human/hg19.cage_peak_phase1and2combined_tpm.osc.txt.gz",
+      "url": "https://fantom.gsc.riken.jp/5/datafiles/latest/extra/CAGE_peaks/hg19.cage_peak_phase1and2combined_tpm.osc.txt.gz",
+      "version": "FANTOM5 phase1and2combined"
+    },
+    {
+      "role": "mouse_genome",
+      "group": "core",
+      "path": "genomes/mm10.fa.gz",
+      "url": "https://hgdownload.soe.ucsc.edu/goldenPath/mm10/bigZips/mm10.fa.gz",
+      "version": "mm10"
+    },
+    {
+      "role": "mouse_gtf",
+      "group": "core",
+      "path": "annotations/gencode.vM25.annotation.gtf.gz",
+      "url": "https://ftp.ebi.ac.uk/pub/databases/gencode/Gencode_mouse/release_M25/gencode.vM25.annotation.gtf.gz",
+      "version": "GENCODE vM25"
+    },
+    {
+      "role": "mouse_chain",
+      "group": "core",
+      "path": "liftover/mm9ToMm10.over.chain.gz",
+      "url": "https://hgdownload.soe.ucsc.edu/goldenPath/mm9/liftOver/mm9ToMm10.over.chain.gz",
+      "version": "mm9-to-mm10"
+    },
+    {
+      "role": "mouse_fantom_ann",
+      "group": "fantom",
+      "path": "fantom5/mouse/mm9.cage_peak_phase1and2combined_ann.txt.gz",
+      "url": "https://fantom.gsc.riken.jp/5/datafiles/latest/extra/CAGE_peaks/mm9.cage_peak_phase1and2combined_ann.txt.gz",
+      "version": "FANTOM5 phase1and2combined"
+    },
+    {
+      "role": "mouse_fantom_coord",
+      "group": "fantom",
+      "path": "fantom5/mouse/mm9.cage_peak_phase1and2combined_coord.bed.gz",
+      "url": "https://fantom.gsc.riken.jp/5/datafiles/latest/extra/CAGE_peaks/mm9.cage_peak_phase1and2combined_coord.bed.gz",
+      "version": "FANTOM5 phase1and2combined"
+    },
+    {
+      "role": "mouse_fantom_tpm",
+      "group": "fantom",
+      "path": "fantom5/mouse/mm9.cage_peak_phase1and2combined_tpm.osc.txt.gz",
+      "url": "https://fantom.gsc.riken.jp/5/datafiles/latest/extra/CAGE_peaks/mm9.cage_peak_phase1and2combined_tpm.osc.txt.gz",
+      "version": "FANTOM5 phase1and2combined"
+    },
+    {
+      "role": "human_mane_select_summary",
+      "group": "tss",
+      "path": "annotations/human/mane/v1.5/MANE.GRCh38.v1.5.summary.txt.gz",
+      "url": "https://ftp.ncbi.nlm.nih.gov/refseq/MANE/MANE_human/release_1.5/MANE.GRCh38.v1.5.summary.txt.gz",
+      "version": "annotations/human/mane/v1.5",
+      "sha256": "d10ace2720681a3b2e0eefd9da4f551274a6b4141ac9bfd6a2565dfb6e9ad55c",
+      "size_bytes": 1115288
+    },
+    {
+      "role": "mouse_refseq_select_annotation",
+      "group": "tss",
+      "path": "annotations/mouse/refseq/108.20200622/GCF_000001635.26_GRCm38.p6_genomic.gff.gz",
+      "url": "https://ftp.ncbi.nlm.nih.gov/genomes/all/GCF/000/001/635/GCF_000001635.26_GRCm38.p6/GCF_000001635.26_GRCm38.p6_genomic.gff.gz",
+      "version": "annotations/mouse/refseq/108.20200622",
+      "sha256": "acfc6497c3e3c140f5b3fa3ebc9d40bf23251d68fa1120dd127306851e807d53",
+      "size_bytes": 34312355
+    },
+    {
+      "role": "mouse_refseq_accession_to_ucsc_contig",
+      "group": "tss",
+      "path": "annotations/mouse/refseq/108.20200622/GCF_000001635.26_GRCm38.p6_assembly_report.txt",
+      "url": "https://ftp.ncbi.nlm.nih.gov/genomes/all/annotation_releases/10090/108.20200622/GCF_000001635.26_GRCm38.p6/GCF_000001635.26_GRCm38.p6_assembly_report.txt",
+      "version": "annotations/mouse/refseq/108.20200622",
+      "sha256": "56b946a55667fa288bf5cfbd3b28caf3051cace038d25609ba6b9e74f1ac8074",
+      "size_bytes": 24706
+    },
+    {
+      "role": "mouse_gene_id_to_ensembl_gene_id_cross_references",
+      "group": "tss",
+      "path": "annotations/mouse/ncbi-gene/current/Mus_musculus.gene_info.gz",
+      "url": "https://ftp.ncbi.nlm.nih.gov/gene/DATA/GENE_INFO/Mammalia/Mus_musculus.gene_info.gz",
+      "version": "rolling snapshot"
+    },
+    {
+      "role": "human_refseq_accession_to_ucsc_contig",
+      "group": "tss",
+      "path": "annotations/human/mane/v1.5/GCF_000001405.40_GRCh38.p14_assembly_report.txt",
+      "url": "https://ftp.ncbi.nlm.nih.gov/genomes/all/GCF/000/001/405/GCF_000001405.40_GRCh38.p14/GCF_000001405.40_GRCh38.p14_assembly_report.txt",
+      "version": "annotations/human/mane/v1.5",
+      "sha256": "64318ddff470b69b261a667d813210044f60d4ce654253a547db80ff73638d38",
+      "size_bytes": 80454
+    },
+    {
+      "role": "mouse_official_canonical_transcript_internal_ids",
+      "group": "tss",
+      "path": "annotations/mouse/ensembl/100/gene.txt.gz",
+      "url": "https://ftp.ensembl.org/pub/release-100/mysql/mus_musculus_core_100_38/gene.txt.gz",
+      "version": "annotations/mouse/ensembl/100",
+      "sha256": "7eb13f94fa7ce33b41d7b2d36ec973aa89e1b9741c6948f311bed14f201f4431",
+      "size_bytes": 3146731
+    },
+    {
+      "role": "mouse_transcript_internal_to_stable_ids",
+      "group": "tss",
+      "path": "annotations/mouse/ensembl/100/transcript.txt.gz",
+      "url": "https://ftp.ensembl.org/pub/release-100/mysql/mus_musculus_core_100_38/transcript.txt.gz",
+      "version": "annotations/mouse/ensembl/100",
+      "sha256": "650c013cb31b8ae795e20f0a57f7c3c06ec5d93ed82f502341868e66097dae01",
+      "size_bytes": 5241283
+    },
+    {
+      "role": "ensembl_dump_column_definitions",
+      "group": "tss",
+      "path": "annotations/mouse/ensembl/100/mus_musculus_core_100_38.sql.gz",
+      "url": "https://ftp.ensembl.org/pub/release-100/mysql/mus_musculus_core_100_38/mus_musculus_core_100_38.sql.gz",
+      "version": "annotations/mouse/ensembl/100",
+      "sha256": "6afa8baa07705f8268f04fd40261ae5f8f5b4ca72cbfe9c61ecbacdf68f20df4",
+      "size_bytes": 6889
+    },
+    {
+      "role": "ensembl_release_and_assembly_metadata",
+      "group": "tss",
+      "path": "annotations/mouse/ensembl/100/meta.txt.gz",
+      "url": "https://ftp.ensembl.org/pub/release-100/mysql/mus_musculus_core_100_38/meta.txt.gz",
+      "version": "annotations/mouse/ensembl/100",
+      "sha256": "85a9cba00faf623b25f42ca95a23a9c68eaaaf2fed1106ae4a06c593ea0a4d5d",
+      "size_bytes": 3120
+    },
+    {
+      "role": "hgnc",
+      "group": "identifiers",
+      "path": "identifiers/human/hgnc_complete_set.txt",
+      "url": "https://storage.googleapis.com/public-download-files/hgnc/tsv/tsv/hgnc_complete_set.txt",
+      "version": "rolling snapshot"
+    },
+    {
+      "role": "mgi_sequence",
+      "group": "identifiers",
+      "path": "identifiers/mouse/MRK_Sequence.rpt",
+      "url": "https://www.informatics.jax.org/downloads/reports/MRK_Sequence.rpt",
+      "version": "rolling snapshot"
+    },
+    {
+      "role": "mgi_names",
+      "group": "identifiers",
+      "path": "identifiers/mouse/MRK_List2.rpt.gz",
+      "url": "https://www.informatics.jax.org/downloads/reports/MRK_List2.rpt.gz",
+      "version": "rolling snapshot"
+    },
+    {
+      "role": "mgi_models",
+      "group": "identifiers",
+      "path": "identifiers/mouse/MGI_Gene_Model_Coord.rpt",
+      "url": "https://www.informatics.jax.org/downloads/reports/MGI_Gene_Model_Coord.rpt",
+      "version": "rolling snapshot"
+    },
+    {
+      "role": "liftover_binary",
+      "group": "tools",
+      "path": "liftover/liftOver",
+      "url": "https://hgdownload.soe.ucsc.edu/admin/exe/{platform}/liftOver",
+      "version": "UCSC host-specific binary",
+      "executable": true
+    },
+    {
+      "role": "crispritz_sourceCode_CRISPRofiler_analysis_cpp",
+      "group": "tools",
+      "path": "crispritz/2.6.6/tool/sourceCode/CRISPRofiler/analysis.cpp",
+      "url": "https://raw.githubusercontent.com/pinellolab/CRISPRitz/eb51077e678ca7960d8302e3d4ba0103a6512b2d/sourceCode/CRISPRofiler/analysis.cpp",
+      "version": "CRISPRitz source eb51077e678ca7960d8302e3d4ba0103a6512b2d",
+      "sha256": "655bfe546c4f57627445b51ac260aba06cb50020a44341775a80d5778de0e78f",
+      "fallback_urls": [
+        "https://api.github.com/repos/pinellolab/CRISPRitz/contents/sourceCode/CRISPRofiler/analysis.cpp?ref=eb51077e678ca7960d8302e3d4ba0103a6512b2d"
+      ]
+    },
+    {
+      "role": "crispritz_sourceCode_CRISPRofiler_guide_searching_cpp",
+      "group": "tools",
+      "path": "crispritz/2.6.6/tool/sourceCode/CRISPRofiler/guide_searching.cpp",
+      "url": "https://raw.githubusercontent.com/pinellolab/CRISPRitz/eb51077e678ca7960d8302e3d4ba0103a6512b2d/sourceCode/CRISPRofiler/guide_searching.cpp",
+      "version": "CRISPRitz source eb51077e678ca7960d8302e3d4ba0103a6512b2d",
+      "sha256": "468acb1850f4a61c5c6851a3c32b72779936950621c5b8a75abd9819ea0a9df2",
+      "fallback_urls": [
+        "https://api.github.com/repos/pinellolab/CRISPRitz/contents/sourceCode/CRISPRofiler/guide_searching.cpp?ref=eb51077e678ca7960d8302e3d4ba0103a6512b2d"
+      ]
+    },
+    {
+      "role": "crispritz_sourceCode_CRISPRofiler_main_cpp",
+      "group": "tools",
+      "path": "crispritz/2.6.6/tool/sourceCode/CRISPRofiler/main.cpp",
+      "url": "https://raw.githubusercontent.com/pinellolab/CRISPRitz/eb51077e678ca7960d8302e3d4ba0103a6512b2d/sourceCode/CRISPRofiler/main.cpp",
+      "version": "CRISPRitz source eb51077e678ca7960d8302e3d4ba0103a6512b2d",
+      "sha256": "0c06b851b98bf18afef567af89a62284d29594be88105cbb70d39c366a44bb6d",
+      "fallback_urls": [
+        "https://api.github.com/repos/pinellolab/CRISPRitz/contents/sourceCode/CRISPRofiler/main.cpp?ref=eb51077e678ca7960d8302e3d4ba0103a6512b2d"
+      ]
+    },
+    {
+      "role": "crispritz_sourceCode_CRISPRofiler_pam_searching_cpp",
+      "group": "tools",
+      "path": "crispritz/2.6.6/tool/sourceCode/CRISPRofiler/pam_searching.cpp",
+      "url": "https://raw.githubusercontent.com/pinellolab/CRISPRitz/eb51077e678ca7960d8302e3d4ba0103a6512b2d/sourceCode/CRISPRofiler/pam_searching.cpp",
+      "version": "CRISPRitz source eb51077e678ca7960d8302e3d4ba0103a6512b2d",
+      "sha256": "cb7fc275153b788c49aa47eeab17afb27c1d7667e4d280f89a781e037903769a",
+      "fallback_urls": [
+        "https://api.github.com/repos/pinellolab/CRISPRitz/contents/sourceCode/CRISPRofiler/pam_searching.cpp?ref=eb51077e678ca7960d8302e3d4ba0103a6512b2d"
+      ]
+    },
+    {
+      "role": "crispritz_sourceCode_CRISPRofiler_pre_computation_cpp",
+      "group": "tools",
+      "path": "crispritz/2.6.6/tool/sourceCode/CRISPRofiler/pre_computation.cpp",
+      "url": "https://raw.githubusercontent.com/pinellolab/CRISPRitz/eb51077e678ca7960d8302e3d4ba0103a6512b2d/sourceCode/CRISPRofiler/pre_computation.cpp",
+      "version": "CRISPRitz source eb51077e678ca7960d8302e3d4ba0103a6512b2d",
+      "sha256": "f009354b335d669b6f6af33aed921031f892dac835ff349e35af8c92dfbd1069",
+      "fallback_urls": [
+        "https://api.github.com/repos/pinellolab/CRISPRitz/contents/sourceCode/CRISPRofiler/pre_computation.cpp?ref=eb51077e678ca7960d8302e3d4ba0103a6512b2d"
+      ]
+    },
+    {
+      "role": "crispritz_sourceCode_CRISPRofiler_profiling_cpp",
+      "group": "tools",
+      "path": "crispritz/2.6.6/tool/sourceCode/CRISPRofiler/profiling.cpp",
+      "url": "https://raw.githubusercontent.com/pinellolab/CRISPRitz/eb51077e678ca7960d8302e3d4ba0103a6512b2d/sourceCode/CRISPRofiler/profiling.cpp",
+      "version": "CRISPRitz source eb51077e678ca7960d8302e3d4ba0103a6512b2d",
+      "sha256": "0f9df03c460d2f3c2590d7a13d0783151fa72f3cede56f0cb9e3f7916b625bf0",
+      "fallback_urls": [
+        "https://api.github.com/repos/pinellolab/CRISPRitz/contents/sourceCode/CRISPRofiler/profiling.cpp?ref=eb51077e678ca7960d8302e3d4ba0103a6512b2d"
+      ]
+    },
+    {
+      "role": "crispritz_sourceCode_CRISPRofiler_reading_cpp",
+      "group": "tools",
+      "path": "crispritz/2.6.6/tool/sourceCode/CRISPRofiler/reading.cpp",
+      "url": "https://raw.githubusercontent.com/pinellolab/CRISPRitz/eb51077e678ca7960d8302e3d4ba0103a6512b2d/sourceCode/CRISPRofiler/reading.cpp",
+      "version": "CRISPRitz source eb51077e678ca7960d8302e3d4ba0103a6512b2d",
+      "sha256": "d6027666993868f01d1d4017ac88ba9fce2da1c135453c2568a2c3dee3533acd",
+      "fallback_urls": [
+        "https://api.github.com/repos/pinellolab/CRISPRitz/contents/sourceCode/CRISPRofiler/reading.cpp?ref=eb51077e678ca7960d8302e3d4ba0103a6512b2d"
+      ]
+    },
+    {
+      "role": "crispritz_sourceCode_CRISPRofiler_include_crispritz_h",
+      "group": "tools",
+      "path": "crispritz/2.6.6/tool/sourceCode/CRISPRofiler/include/crispritz.h",
+      "url": "https://raw.githubusercontent.com/pinellolab/CRISPRitz/eb51077e678ca7960d8302e3d4ba0103a6512b2d/sourceCode/CRISPRofiler/include/crispritz.h",
+      "version": "CRISPRitz source eb51077e678ca7960d8302e3d4ba0103a6512b2d",
+      "sha256": "6110610b2c6bfb9aa142a3bf96e8db9e7d0ff1d5d3017f283fc1c7f04cd8c689",
+      "fallback_urls": [
+        "https://api.github.com/repos/pinellolab/CRISPRitz/contents/sourceCode/CRISPRofiler/include/crispritz.h?ref=eb51077e678ca7960d8302e3d4ba0103a6512b2d"
+      ]
+    },
+    {
+      "role": "crispritz_sourceCode_Python_Scripts_Scores_mismatch_score_pkl",
+      "group": "tools",
+      "path": "crispritz/2.6.6/tool/sourceCode/Python_Scripts/Scores/mismatch_score.pkl",
+      "url": "https://raw.githubusercontent.com/pinellolab/CRISPRitz/eb51077e678ca7960d8302e3d4ba0103a6512b2d/sourceCode/Python_Scripts/Scores/mismatch_score.pkl",
+      "version": "CRISPRitz source eb51077e678ca7960d8302e3d4ba0103a6512b2d",
+      "sha256": "a7083871282cf9367dc2529c73cdd007231a24dc51ce1304777a523498d99c6c",
+      "fallback_urls": [
+        "https://api.github.com/repos/pinellolab/CRISPRitz/contents/sourceCode/Python_Scripts/Scores/mismatch_score.pkl?ref=eb51077e678ca7960d8302e3d4ba0103a6512b2d"
+      ]
+    },
+    {
+      "role": "crispritz_sourceCode_Python_Scripts_Scores_PAM_scores_pkl",
+      "group": "tools",
+      "path": "crispritz/2.6.6/tool/sourceCode/Python_Scripts/Scores/PAM_scores.pkl",
+      "url": "https://raw.githubusercontent.com/pinellolab/CRISPRitz/eb51077e678ca7960d8302e3d4ba0103a6512b2d/sourceCode/Python_Scripts/Scores/PAM_scores.pkl",
+      "version": "CRISPRitz source eb51077e678ca7960d8302e3d4ba0103a6512b2d",
+      "sha256": "63c6ddf2dcb30337d33eac38d3d0d7b6b9c7d03779500e6325b239120be56a6e",
+      "fallback_urls": [
+        "https://api.github.com/repos/pinellolab/CRISPRitz/contents/sourceCode/Python_Scripts/Scores/PAM_scores.pkl?ref=eb51077e678ca7960d8302e3d4ba0103a6512b2d"
+      ]
+    },
+    {
+      "role": "crispritz_LICENSE",
+      "group": "tools",
+      "path": "crispritz/2.6.6/tool/LICENSE",
+      "url": "https://raw.githubusercontent.com/pinellolab/CRISPRitz/eb51077e678ca7960d8302e3d4ba0103a6512b2d/LICENSE",
+      "version": "CRISPRitz source eb51077e678ca7960d8302e3d4ba0103a6512b2d",
+      "sha256": "d08d1afe9e85576e918497ca1572435c6e23ecc33c2cdd530c818c477fa076a3",
+      "fallback_urls": [
+        "https://api.github.com/repos/pinellolab/CRISPRitz/contents/LICENSE?ref=eb51077e678ca7960d8302e3d4ba0103a6512b2d"
+      ]
+    }
+  ]
+}

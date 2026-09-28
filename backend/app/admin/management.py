@@ -48,8 +48,11 @@ async def list_admin_tasks(
     page_size: int,
     status: str | None,
     query: str,
+    is_example: bool | None = None,
 ) -> tuple[tuple[DesignTaskRecord, ...], int]:
     conditions = []
+    if is_example is not None:
+        conditions.append(DesignTaskRecord.is_example == is_example)
     if status:
         conditions.append(DesignTaskRecord.status == status)
     if query:
@@ -152,14 +155,17 @@ async def retry_admin_task(
     """Re-queue a failed or interrupted task from the administration console."""
 
     task, _ = await get_admin_task(session, task_id=task_id)
-    if task.status not in {TaskStatus.FAILED.value, TaskStatus.INTERRUPTED.value}:
+    if task.is_example or task.status not in {TaskStatus.FAILED.value, TaskStatus.INTERRUPTED.value}:
         raise AdminServiceError("ADMIN_TASK_NOT_RETRYABLE", "Task cannot be retried", status=409)
 
     timestamp = current_time_ms() if now_ms is None else now_ms
     changed = (
         await session.execute(
             update(DesignTaskRecord)
-            .where(DesignTaskRecord.id == task.id, DesignTaskRecord.status == task.status)
+            .where(
+                DesignTaskRecord.id == task.id, DesignTaskRecord.status == task.status,
+                DesignTaskRecord.is_example.is_(False),
+            )
             .values(
                 status=TaskStatus.QUEUED.value,
                 stage=None,

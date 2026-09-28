@@ -136,8 +136,7 @@ const appStore = useAppStore()
   top: 0;
   height: var(--header-height);
   border-bottom: 1px solid var(--border-subtle);
-  background: color-mix(in srgb, var(--surface-canvas) 82%, transparent);
-  backdrop-filter: blur(18px);
+  background: var(--surface-raised);
 }
 
 .app-header__inner {
@@ -174,7 +173,7 @@ const appStore = useAppStore()
 
 .desktop-navigation {
   display: flex;
-  gap: 1.75rem;
+  gap: 0.65rem;
   align-items: center;
 }
 
@@ -182,6 +181,8 @@ const appStore = useAppStore()
   display: inline-flex;
   gap: 0.42rem;
   align-items: center;
+  padding: 0.45rem 0.65rem;
+  border-radius: var(--radius-control);
   color: var(--text-muted);
   font-size: 0.9rem;
   font-weight: 600;
@@ -189,8 +190,8 @@ const appStore = useAppStore()
   transition: color 160ms ease;
 }
 
-.desktop-navigation a:hover,
-.desktop-navigation a.router-link-exact-active { color: var(--text-strong); }
+.desktop-navigation a:hover { color: var(--accent); }
+.desktop-navigation a.router-link-exact-active { color: var(--accent); background: var(--accent-soft); }
 
 .desktop-navigation a :deep(.app-header-icon) {
   opacity: 0.72;
@@ -240,7 +241,7 @@ const appStore = useAppStore()
 @media (max-width: 1100px) {
   .app-header { height: auto; }
   .app-header__inner { grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: var(--header-height) auto; }
-  .desktop-navigation { grid-column: 1 / -1; grid-row: 2; justify-content: center; flex-wrap: wrap; gap: 0.6rem 1.5rem; padding-block: 0.25rem 0.9rem; }
+  .desktop-navigation { grid-column: 1 / -1; grid-row: 2; justify-content: center; flex-wrap: wrap; gap: 0.4rem 0.65rem; padding-block: 0.25rem 0.65rem; }
   .header-actions { grid-column: 2; grid-row: 1; }
 }
 
@@ -253,8 +254,8 @@ const appStore = useAppStore()
   .header-login { padding-inline: 0.4rem; }
   .header-control-label { display: none; }
   .header-divider { margin-inline: 0.05rem; }
-  .desktop-navigation { justify-content: space-between; gap: 0.5rem; }
-  .desktop-navigation a { font-size: 0.75rem; }
+  .desktop-navigation { justify-content: space-between; gap: 0.15rem; }
+  .desktop-navigation a { padding: 0.35rem 0.3rem; font-size: 0.75rem; }
   .desktop-navigation :deep(.app-header-icon) { display: none; }
 }
 

@@ -83,6 +83,14 @@ if [[ "${PLATFORM}" != "linux/amd64" && "${PLATFORM}" != "linux/arm64" ]]; then
   exit 2
 fi
 
+for source_file in LICENSE sourceCode/CRISPRofiler/{main,profiling,guide_searching,pam_searching,pre_computation,reading,analysis}.cpp sourceCode/CRISPRofiler/include/crispritz.h; do
+  if [[ ! -f "${PROJECT_ROOT}/raw-data/crispritz/2.6.6/tool/${source_file}" ]]; then
+    printf '%s\n' "CRISPRitz build inputs are missing. From the project root, run:" \
+      "python3 scripts/download_reference_data.py --group tools" >&2
+    exit 1
+  fi
+done
+
 if ! command -v docker >/dev/null 2>&1; then
   printf '%s\n' "docker was not found in PATH." >&2
   exit 1

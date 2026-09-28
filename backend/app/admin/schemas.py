@@ -41,6 +41,7 @@ class AdminDashboardResponse(AdminApiModel):
 
 
 class AdminTaskSummary(DesignTaskSnapshot):
+    is_example: bool = False
     attempt: int = Field(ge=0)
     error_code: str | None
     diagnostic_id: str | None
@@ -53,11 +54,17 @@ class AdminTaskListResponse(AdminApiModel):
     total: int = Field(ge=0)
 
 
+class ExampleUpdateRequest(AdminApiModel):
+    is_example: bool
+
+
 class AdminTaskDetailResponse(AdminApiModel):
     task: AdminTaskSummary
     specification: dict[str, Any]
     artifacts: list[TaskArtifactSummary]
     error_message: str | None
+    diagnostic_log: str | None = None
+    diagnostic_log_truncated: bool = False
 
 
 class RuntimeSetting(AdminApiModel):

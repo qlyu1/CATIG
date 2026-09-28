@@ -1,4 +1,4 @@
-# ContextTSS-CRISPR v2 后端架构
+# CATIG v2 后端架构
 
 > 状态：Maintained（R1 范围已实现）  
 > 适用范围：FastAPI、SQLite、Design Worker、管理后台 API 与任务访问  
@@ -38,7 +38,7 @@ backend/environment.yml      Conda Python/native环境，并安装当前项目
 
 数据库当前由 `alembic/versions/20260904_0001_initial.py` 提供完整初始 schema；正式发布后仅追加增量 migration。
 
-CRISPRitz 2.6.6 源码、基因组和评分参数作为版本化参考资源提供。`design/native/` 对候选遍历
+CRISPRitz 源码、基因组和评分参数作为版本化参考资源提供。源码提交由 `scripts/data/sources.json` 固定；`2.6.6` 保留为历史资源标识，实际来源及准备步骤见根目录 README。`design/native/` 对候选遍历
 增加无损种子索引，保留原生 PAM 搜索、错配核验及输出语义。开发启动按源码摘要编译到
 `runtime/native/`；Docker 在构建阶段编译，运行镜像包含编译产物而不包含编译器。
 Worker 在领取任务前校验编译产物与参考源码匹配。venv 与 Conda 使用相同源码及测试集。
@@ -251,13 +251,21 @@ token 通过受控请求头传输，分析事件仅记录任务公共 ID 和脱�
 
 清理以 `task_retention_days` 和最后更新时间判断过期；每批查询 100 个 ID，逐任务短事务删除，不加载大规格 JSON。条件 DELETE 防止与重试、领取及邮件发送竞态；共享预检记录保留。数据库事务内先写入 `runtime/task-deletions/{task_id}` 空标记，提交后在线程中清理文件，失败下轮重试；重试只处理已无数据库记录且路径安全的标记，回滚后仍存在的任务不会被误删。后台循环独立于计算槽位，单轮错误不会停止任务执行。
 
-### 6.3 任务邮件通知
+### 6.3 公开示例
+
+公开示例通过 `design_tasks.is_example` 标记，由管理员在任务列表发布或取消；发布要求任务已完成、无执行租约且结果及质量报告校验通过。`PATCH /admin/tasks/{id}/example` 使用管理员会话与 CSRF 校验并记录审计；`GET /examples` 及其结果子接口只读取已发布任务，无需任务访问 token，也不返回该凭据。普通任务接口的授权保持不变。
+
+示例免于到期清理，删除及重试均受服务端保护。取消公开保留原完成时间，恢复普通保留规则。公开下载采用明确的文件白名单重新构建压缩包，排除通知邮箱、预检元数据、内部日志及凭据；结果、配置和原算法/资源版本保持可追溯。页面与接口不缓存示例响应，取消公开后的新请求返回不可用。
+
+### 6.4 任务邮件通知
 
 任务规范中的 `notification_email` 为可选字段。提交时若填写地址，服务端会创建邮件投递记录，并在任务进入完成、失败、取消或中断状态后，由 Design Worker 内独立通知循环领取发送。发送失败按指数退避重试，超过次数后标记为 `failed`。`sending` 以更新时间作为租约，过期后恢复或标记失败；任务重试轮换通知标识，旧发送结果无法覆盖新执行的通知状态。SMTP 为至少一次投递，极端故障可能产生重复邮件。
 
 SMTP 主机、端口、账号、密码、发件地址和前端基地址统一从部署环境的 `.env` 读取，运行时配置保持只读。修改配置后重启 API 和 Design Worker，使账号和密码成对生效。为支持邮件中的跨浏览器访问链接，任务 capability token 以应用密钥保护的加密信封保存在投递记录中，明文不写入日志和公共 API。
 
-### 6.4 管理员会话
+通知以 `multipart/alternative` 同时提供纯文本和 HTML 正文。`app/notifications/templates.py` 维护状态文案，`task_notification.html` 维护内联样式与响应式表格布局；模板随后端镜像发布。正文包含项目名称、任务 ID、访问按钮、备用链接和凭据保护提示。动态文本经 HTML 转义，邮件展示不依赖外部图片、字体或跟踪资源。
+
+### 6.5 管理员会话
 
 - 采用服务端 opaque session。
 - cookie 使用 `HttpOnly`、`SameSite=Strict`，生产设置 `Secure`。
@@ -324,7 +332,9 @@ max_concurrent_tasks × crispritz_threads_per_task ≤ CPU安全上限
 
 当前任务状态通过受 task token 保护的 snapshot 接口轮询，前端在页面可见且任务未终态时自动刷新。后续如部署规模需要，可增加 SSE；事件应只承载轻量 snapshot，不改变任务授权边界。
 
-失败或意外中断任务的 snapshot 返回安全的 `error_code`、`error_message` 和 `diagnostic_id`。`/design-tasks/{task_id}/diagnostic` 使用同一 task token，只返回白名单错误摘要、已识别原因和联系管理员建议；历史日志同样在读取时按白名单过滤。详细诊断保存在 `runtime/tasks/<task-id>/diagnostics/<diagnostic-id>.private.log`，文件权限为 0600，仅供服务器管理员排查，最多 32 KB。Runner stderr 持续排空并仅保留 32 KB 尾部。公共接口不提供详细日志下载。
+失败或意外中断任务的 snapshot 返回安全的 `error_code`、`error_message` 和 `diagnostic_id`。`/design-tasks/{task_id}/diagnostic` 使用同一 task token，只返回白名单错误摘要、已识别原因和联系管理员建议；历史日志同样在读取时按白名单过滤。详细诊断保存在 `runtime/tasks/<task-id>/diagnostics/<diagnostic-id>.private.log`，文件权限为 0600，最多 32 KB。Runner stderr 持续排空并仅保留 32 KB 尾部。
+
+管理员任务详情接口返回 `diagnostic_log` 和 `diagnostic_log_truncated`，后台直接展示异常堆栈并支持复制。读取限定当前诊断 ID，对敏感行和服务器路径再次脱敏，超长内容保留开头与结尾；日志不可用时仍可查看任务详情。接口要求管理员会话并设置 `Cache-Control: no-store`；普通任务及公开示例接口不返回详细日志。更新 API、Worker 和前端后生效，无需修改参考数据或数据库结构。
 
 当前实现使用 snapshot 轮询。后续增加 SSE 时，应单独定义事件会话、事件保留窗口、`Last-Event-ID` 恢复和多标签页行为，并保持与 snapshot 接口相同的任务授权边界。
 
@@ -378,7 +388,7 @@ runtime/
     └── bundles/
 ```
 
-Git 跟踪资源 manifest、schema 和小型 fixture；正式大型资源与结果保存在受控文件系统。SQLite 保存业务元数据，任务开始时固定不可变 `ReferenceSnapshot`。
+Git 跟踪下载清单、schema 和小型 fixture；运行资源及其 manifest 由构建脚本生成，资源与结果保存在受控文件系统。SQLite 保存业务元数据，任务开始时固定不可变 `ReferenceSnapshot`。
 
 ## 10. 管理后台
 

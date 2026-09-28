@@ -37,7 +37,6 @@ onMounted(load)
 <template>
   <section class="admin-page">
     <AdminPageHeader
-      :eyebrow="t('admin.audit.eyebrow')"
       :title="t('admin.audit.title')"
       :description="t('admin.audit.description')"
     >
@@ -124,11 +123,11 @@ onMounted(load)
 
 <style scoped>
 .date-cell { min-width: 9rem; white-space: nowrap; }
-.audit-table code { display: block; max-width: 14rem; overflow: hidden; color: var(--text-muted); font-family: var(--font-mono); font-size: 0.62rem; text-overflow: ellipsis; white-space: nowrap; }
+.audit-table code { display: block; max-width: 14rem; overflow: hidden; color: var(--text-muted); font-family: var(--font-mono); font-size: 0.75rem; text-overflow: ellipsis; white-space: nowrap; }
 .audit-table td > span { display: block; margin-bottom: 0.18rem; }
 .audit-table details { position: relative; }
-.audit-table summary { color: var(--accent); font-size: 0.68rem; cursor: pointer; white-space: nowrap; }
-.audit-table pre { min-width: 16rem; max-width: 28rem; max-height: 14rem; margin: 0.5rem 0 0; padding: 0.65rem; overflow: auto; border-radius: var(--radius-control); background: var(--surface-canvas); color: var(--text-muted); font-family: var(--font-mono); font-size: 0.62rem; line-height: 1.5; white-space: pre-wrap; }
+.audit-table summary { color: var(--accent); font-size: 0.75rem; cursor: pointer; white-space: nowrap; }
+.audit-table pre { min-width: 16rem; max-width: 28rem; max-height: 14rem; margin: 0.5rem 0 0; padding: 0.65rem; overflow: auto; border-radius: var(--radius-control); background: var(--surface-canvas); color: var(--text-muted); font-family: var(--font-mono); font-size: 0.75rem; line-height: 1.5; white-space: pre-wrap; }
 
 @media (min-width: 1680px) {
   .audit-table { table-layout: fixed; }

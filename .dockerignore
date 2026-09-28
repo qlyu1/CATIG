@@ -1,16 +1,15 @@
-reference-data/**
+reference-data/
 # Only the small CRISPRitz C++ sources enter the native build stage.
-!reference-data/offtarget/
-!reference-data/offtarget/crispritz/
-!reference-data/offtarget/crispritz/2.6.6/
-!reference-data/offtarget/crispritz/2.6.6/tool/
-!reference-data/offtarget/crispritz/2.6.6/tool/LICENSE
-!reference-data/offtarget/crispritz/2.6.6/tool/sourceCode/
-!reference-data/offtarget/crispritz/2.6.6/tool/sourceCode/CRISPRofiler/
-!reference-data/offtarget/crispritz/2.6.6/tool/sourceCode/CRISPRofiler/*.cpp
-!reference-data/offtarget/crispritz/2.6.6/tool/sourceCode/CRISPRofiler/include/
-!reference-data/offtarget/crispritz/2.6.6/tool/sourceCode/CRISPRofiler/include/crispritz.h
-raw-data/
+raw-data/**
+!raw-data/crispritz/
+!raw-data/crispritz/2.6.6/
+!raw-data/crispritz/2.6.6/tool/
+!raw-data/crispritz/2.6.6/tool/LICENSE
+!raw-data/crispritz/2.6.6/tool/sourceCode/
+!raw-data/crispritz/2.6.6/tool/sourceCode/CRISPRofiler/
+!raw-data/crispritz/2.6.6/tool/sourceCode/CRISPRofiler/*.cpp
+!raw-data/crispritz/2.6.6/tool/sourceCode/CRISPRofiler/include/
+!raw-data/crispritz/2.6.6/tool/sourceCode/CRISPRofiler/include/crispritz.h
 runtime/
 runtime-dev/
 .env

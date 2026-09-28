@@ -17,8 +17,8 @@ Docker 部署目录可放在 `/srv/vivo-sgrna`，最小运行结构如下：
 
 API 与 Design Worker 是两个独立进程，共用后端镜像。API 在容器内监听 `8000`，默认映射宿主机 `3081`；前端 Nginx 默认映射宿主机 `3080`。Worker 不监听端口，仅访问 SQLite、runtime 和 reference-data。Docker 部署机无需保存后端源码和前端构建目录；源码构建与参考数据准备在构建环境完成。
 
-Design Worker 使用与平台匹配的 CRISPRitz 种子索引加速程序。Docker 构建阶段从参考资源的
-`tool/sourceCode/CRISPRofiler/` 编译 Linux 程序；运行镜像保留 `libgomp1`、`libstdc++6`、
+Design Worker 使用与平台匹配的 CRISPRitz 种子索引加速程序。Docker 构建阶段从下载工具组生成的
+`raw-data/crispritz/2.6.6/tool/sourceCode/CRISPRofiler/` 编译 Linux 程序；运行镜像保留 `libgomp1`、`libstdc++6`、
 原始源码和许可说明，编译器仅存在于构建阶段。源码摘要不匹配时 Worker 在领取任务前报错，
 应使用当前参考源码重新构建后端镜像。大型基因组保持只读挂载，不进入镜像构建上下文。
 生产部署时仅保留 Docker Worker 消费队列，本机开发 Worker 应在部署验证前停止。
@@ -49,8 +49,8 @@ SMTP 配置和操作命令统一见 [README 邮件通知](../README.md#邮件通
 
 ## 准备参考数据
 
-参考数据构建是离线操作。先准备 `/data/sgrna/raw/` 输入目录，再按根目录
-[README.md](../README.md) 的“参考数据准备”章节执行构建和深度校验。部署时固定
+参考数据采用在线下载、离线构建流程。按根目录
+[README.md](../README.md#参考数据) 执行下载、构建和完整校验。部署时固定
 `--release-id`，并在确认替换旧资源后才使用 `--replace`；构建失败不会替换已有目录。
 
 ## 镜像与 Compose

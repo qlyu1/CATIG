@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from pathlib import Path
+
 import pytest
 from httpx import AsyncClient
 from sqlalchemy import select
@@ -8,6 +10,7 @@ from app.admin.service import create_admin_user
 from app.admin.settings_service import apply_database_worker_settings
 from app.db import Database, DesignTaskRecord
 from app.settings import Settings
+from app.tasks.diagnostics import write_failure_diagnostic
 from app.worker.dispatcher import claim_next_task, fail_task
 from tests.factories import prepare_specification
 
@@ -35,6 +38,40 @@ async def login(client: AsyncClient) -> str:
     csrf_token = client.cookies.get("vivo_sgrna_admin_session_csrf")
     assert csrf_token
     return csrf_token
+
+
+@pytest.mark.asyncio
+async def test_admin_detail_exposes_restricted_failure_log(
+    client: AsyncClient, migrated_database_url: str, tmp_path: Path,
+) -> None:
+    created = await client.post("/api/v1/design-tasks", json=await prepare_specification(client),
+                                headers={"Idempotency-Key": "admin-log_0123456789abcdef0123456789"})
+    task_id = created.json()["task"]["id"]
+    token = created.json()["task_access_token"]
+    database = Database(migrated_database_url)
+    try:
+        async with database.sessions() as session:
+            task = await session.scalar(select(DesignTaskRecord).where(DesignTaskRecord.public_id == task_id))
+            task.status = "failed"
+            task.error_code = "DESIGN_PIPELINE_FAILED"
+            task.diagnostic_id = "diag_admin_log"
+            await session.commit()
+    finally:
+        await database.close()
+    write_failure_diagnostic(tmp_path, task_id, "diag_admin_log", error_code="DESIGN_PIPELINE_FAILED",
+                             error_message="Failed", cause=RuntimeError("configured row limit"))
+    path = f"/api/v1/admin/tasks/{task_id}"
+    assert (await client.get(path)).status_code == 401
+    assert (await client.get(path, headers={"Authorization": f"Task {token}"})).status_code == 401
+    public = await client.get(f"/api/v1/design-tasks/{task_id}/diagnostic",
+                              headers={"Authorization": f"Task {token}"})
+    assert public.status_code == 200 and "configured row limit" not in public.text
+    await create_test_administrator(migrated_database_url)
+    await login(client)
+    detail = await client.get(path)
+    assert detail.status_code == 200 and detail.headers["cache-control"] == "no-store"
+    assert "RuntimeError: configured row limit" in detail.json()["diagnostic_log"]
+    assert detail.json()["diagnostic_log_truncated"] is False
 
 
 @pytest.mark.asyncio

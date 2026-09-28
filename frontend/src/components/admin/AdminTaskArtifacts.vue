@@ -89,14 +89,14 @@ const { t } = useI18n()
 <style scoped>
 .artifact-list article { display: grid; grid-template-columns: 2.25rem minmax(0, 1fr) auto; align-items: center; gap: 0.75rem; min-height: 3.8rem; padding: 0.65rem 1rem; border-bottom: 1px solid var(--border-subtle); }
 .artifact-list article:last-child { border-bottom: 0; }
-.artifact-format { --artifact-color: var(--text-soft); display: grid; place-items: center; width: 2.25rem; height: 2.25rem; border-radius: var(--radius-control); background: color-mix(in srgb, var(--artifact-color) 11%, var(--surface-canvas)); color: var(--artifact-color); font-family: var(--font-mono); font-size: 0.58rem; font-weight: 750; }
+.artifact-format { --artifact-color: var(--text-muted); display: grid; place-items: center; width: 2.25rem; height: 2.25rem; border-radius: var(--radius-control); background: color-mix(in srgb, var(--artifact-color) 11%, var(--surface-canvas)); color: var(--artifact-color); font-family: var(--font-mono); font-size: 0.75rem; font-weight: 750; }
 .artifact-format--json { --artifact-color: #a96f16; }
 .artifact-format--csv { --artifact-color: #16806a; }
 .artifact-format--tsv { --artifact-color: #3973a8; }
 .artifact-format--text { --artifact-color: #607387; }
 .artifact-copy { display: grid; gap: 0.2rem; min-width: 0; }
 .artifact-copy strong { overflow: hidden; color: var(--text-strong); font-size: 0.75rem; text-overflow: ellipsis; white-space: nowrap; }
-.artifact-copy span { color: var(--text-soft); font-family: var(--font-mono); font-size: 0.61rem; }
+.artifact-copy span { color: var(--text-muted); font-family: var(--font-mono); font-size: 0.75rem; }
 .artifact-actions { display: flex; gap: 0.35rem; }
 
 @media (max-width: 620px) {

@@ -15,7 +15,7 @@ import {
 } from '@vicons/tabler'
 import { NButton, NIcon, NTooltip, useMessage } from 'naive-ui'
 import { useI18n } from 'vue-i18n'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 
 import LogoMark from '@/components/common/LogoMark.vue'
 import AppFooter from '@/components/layout/AppFooter.vue'
@@ -28,6 +28,7 @@ import '@/styles/admin.css'
 useAppPreferences()
 const { t } = useI18n()
 const router = useRouter()
+const route = useRoute()
 const message = useMessage()
 const admin = useAdminStore()
 const app = useAppStore()
@@ -62,7 +63,10 @@ async function logout(): Promise<void> {
 </script>
 
 <template>
-  <div class="admin-shell">
+  <div
+    class="admin-shell"
+    :class="{ 'admin-shell--task-list': route.name === 'admin-tasks' }"
+  >
     <aside class="admin-sidebar">
       <div class="admin-sidebar__header">
         <RouterLink
@@ -187,13 +191,14 @@ async function logout(): Promise<void> {
       <main class="admin-content">
         <RouterView />
       </main>
-      <AppFooter />
+      <AppFooter compact />
     </div>
   </div>
 </template>
 
 <style scoped>
 .admin-shell {
+  --surface-canvas: var(--surface-neutral);
   display: grid;
   grid-template-columns: minmax(15rem, 17rem) minmax(0, 1fr);
   min-height: 100vh;
@@ -212,8 +217,7 @@ async function logout(): Promise<void> {
   overflow-y: auto;
   padding: 1.35rem 1rem 1.15rem;
   border-right: 1px solid var(--border-subtle);
-  background: color-mix(in srgb, var(--surface-raised) 72%, var(--surface-canvas));
-  box-shadow: 14px 0 34px rgb(24 61 44 / 4%);
+  background: var(--surface-raised);
 }
 
 .admin-sidebar__header { padding-bottom: 0.8rem; border-bottom: 1px solid var(--border-subtle); }
@@ -354,14 +358,20 @@ async function logout(): Promise<void> {
 .admin-main { display: flex; flex-direction: column; min-width: 0; padding: clamp(1.25rem, 3vw, 2.5rem); }
 .admin-content { flex: 1; min-width: 0; }
 
+.admin-shell--task-list { height: 100dvh; min-height: 32rem; grid-template-rows: minmax(0, 1fr); }
+.admin-shell--task-list .admin-main { min-height: 0; }
+.admin-shell--task-list .admin-content { display: flex; min-height: 0; }
+.admin-shell--task-list :deep(.app-footer) { flex-shrink: 0; }
+
 @media (min-width: 1680px) {
   .admin-shell { grid-template-columns: 17rem minmax(0, 1fr); }
   .admin-sidebar { padding: 1.5rem 1.15rem 1.25rem; }
-  .admin-main { padding: 3rem clamp(2.5rem, 4vw, 4.5rem); }
+  .admin-main { --admin-page-width: 92rem; padding: 3rem clamp(2.5rem, 4vw, 4.5rem); }
 }
 
 @media (max-width: 820px) {
   .admin-shell { grid-template-columns: 1fr; }
+  .admin-shell--task-list { height: auto; min-height: 100dvh; grid-template-rows: auto minmax(0, 1fr); }
   .admin-sidebar { position: static; grid-template-rows: auto auto auto; width: auto; height: auto; padding: 0.85rem 1rem; border-right: 0; border-bottom: 1px solid var(--border-subtle); box-shadow: none; }
   .admin-sidebar__header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem; }
   .admin-brand { padding-bottom: 0.35rem; }

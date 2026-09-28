@@ -390,7 +390,7 @@ describe.each(['zh-CN', 'en-US'] as const)('Design steps in %s', locale => {
     })
     await wrapper.get('.n-collapse-item__header-main').trigger('click')
     await flushPromises()
-    expect(wrapper.get('.profile-readout code').text()).toBe('contexttss-crispr-v2 · 0.9.0')
+    expect(wrapper.get('.profile-readout code').text()).toBe('CATIG v2 · 0.9.0')
   })
 
   it('keeps identification beside the editor and only navigation in the footer', async () => {

@@ -2,6 +2,12 @@ import publicPages from './public-zh-CN'
 
 export default {
   publicPages,
+  examples: {
+    title: '示例结果', public: '公开示例', view: '查看结果', back: '返回帮助',
+    genes: '{count} 个基因', loading: '正在读取示例…', archive: '示例结果压缩包',
+    note: '真实计算结果，仅供方法演示；请结合质量检查与适用限制解读。',
+    unavailable: '此示例已取消公开或暂不可用。', loadError: '示例暂时无法加载，请稍后重试。',
+  },
   guideEvidence: {
     poolRank: '池内排名',
     selectionQc: '选择 / QC',
@@ -122,7 +128,7 @@ export default {
     admin: '登录',
   },
   common: {
-    productName: 'ContextTSS-CRISPR',
+    productName: 'CATIG',
     switchLanguage: '切换语言',
     switchTheme: '切换主题',
     unexpectedError: '页面暂时无法显示',
@@ -131,9 +137,11 @@ export default {
     close: '关闭',
   },
   home: {
-    eyebrow: 'ContextTSS-CRISPR',
-    title: '面向基因功能研究的\nsgRNA 文库设计',
-    description: '面向人和小鼠的 CRISPR 文库设计，支持基于细胞或组织背景活跃 TSS 的 CRISPRi/a 设计，以及基于 CDS 的 CRISPR-KO 设计。',
+    title: 'CATIG：基于细胞与组织背景的 TSS 引导 RNA 设计平台',
+    headlineContext: '基于细胞与组织背景的',
+    headlineDesign: 'TSS 引导 RNA 设计平台',
+    description: '用于 {library}的细胞与组织特异性 TSS 选择',
+    descriptionFocus: 'Perturb-seq sgRNA 文库设计',
     supported: '支持范围',
     scope: {
       human: '人 · hg38', mouse: '小鼠 · mm10',
@@ -907,6 +915,7 @@ export default {
       TASK_NOT_FOUND: '任务已删除、已过期或访问凭据无效。可移除本地记录。',
       TASK_ACCESS_REQUIRED: '当前浏览器缺少任务访问凭据，无法删除服务端任务。',
       TASK_NOT_DELETABLE: '任务仍在排队、运行或处理通知。请先打开任务取消计算，或稍后重试。',
+      EXAMPLE_PROTECTED: '此任务已设为公开示例，请由管理员取消示例后再删除。',
       LOCAL_TASK_REMOVE_FAILED: '本地记录未能移除，请检查浏览器存储权限后重试。',
     },
     eyebrow: 'Task registry',
@@ -963,14 +972,8 @@ export default {
       keep: '保留任务',
     },
     login: {
-      eyebrow: '管理后台',
-      contextTitle: 'ContextTSS-CRISPR 后台管理',
-      contextDescription: '任务、资源与 Worker 设置',
-      scope: {
-        tasks: '任务监控与诊断',
-        resources: '参考资源与算法状态',
-        settings: 'Worker 运行设置',
-      },
+      contextTitle: 'CATIG 后台管理',
+      accessNote: '仅限授权管理员',
       title: '登录',
       username: '用户名',
       usernamePlaceholder: '输入管理员用户名',
@@ -981,7 +984,6 @@ export default {
       failedDescription: '请检查用户名和密码。',
     },
     dashboard: {
-      eyebrow: 'Operations overview',
       title: '运行概览',
       description: '查看当前队列、近期失败、任务分布和关键依赖健康状态。',
       active: '活动任务',
@@ -1005,7 +1007,6 @@ export default {
       diskFree: '运行磁盘可用空间',
     },
     tasks: {
-      eyebrow: 'Task operations',
       title: '任务管理',
       description: '按状态、项目名称或任务 ID 定位计算，查看诊断并处理可取消或可重试任务。',
       searchLabel: '搜索任务',
@@ -1013,6 +1014,17 @@ export default {
       statusFilter: '按状态筛选',
       allStatuses: '全部状态',
       empty: '当前筛选条件下没有任务。',
+      example: '示例', exampleFilter: '按任务类型筛选', more: '更多操作',
+      exampleFilters: { all: '全部任务', example: '示例任务', normal: '普通任务' },
+      publishExample: '设为示例', unpublishExample: '取消示例', cancelAction: '取消',
+      publishPrompt: '设置后，项目名称、基因、设计配置与结果将公开展示并可下载，任务长期保留。请确认这些内容适合公开。通知邮箱与访问凭据不会公开。',
+      unpublishPrompt: '取消后，公开入口立即失效，任务恢复普通保留规则。已超过保留期的任务可能在下次自动清理时删除。',
+      exampleSaved: '示例设置已更新。',
+      exampleNotReady: '仅已完成且结果文件完整的任务可设为示例，请检查结果与质量报告。',
+      paginationSummary: '第 {start}–{end} 条 · 共 {total} 个任务',
+      totalCount: '共 {total} 个任务',
+      perPage: '{count} 条 / 页',
+      goToPage: '跳至',
       project: '项目 / 任务 ID',
       status: '状态',
       scope: '实验范围',
@@ -1031,7 +1043,6 @@ export default {
       retriedMessage: '任务已重新排队。',
     },
     taskDetail: {
-      eyebrow: 'Task inspection',
       title: '任务详情',
       back: '返回任务列表',
       attempt: '第 {count} 次执行',
@@ -1041,6 +1052,11 @@ export default {
       created: '创建时间',
       diagnostic: '任务诊断',
       noErrorMessage: '任务保存了错误标识，但没有附加诊断说明。',
+      errorLog: '错误日志',
+      copyLog: '复制日志',
+      logUnavailable: '诊断日志未生成或已不可用，请检查 Worker 日志。',
+      logTruncated: '日志较长，当前保留开头与结尾内容。',
+      copyLogFailed: '复制失败，请选中日志文本后手动复制。',
       artifacts: '任务产物',
       artifactsHelp: '预览适合浏览器展示的小型文本文件，或下载完整产物。',
       noArtifacts: '该任务尚未发布产物。',
@@ -1049,7 +1065,6 @@ export default {
       specification: '查看不可变任务规范',
     },
     settings: {
-      eyebrow: 'Worker runtime',
       title: '运行设置',
       description: '配置计算资源、任务超时与每日清理时间。',
       restartTitle: '配置生效方式',
@@ -1083,7 +1098,6 @@ export default {
       },
     },
     system: {
-      eyebrow: 'Scientific runtime',
       title: '资源与算法',
       description: '核对当前参考数据版本、资源健康状态和已启用的算法配置。',
       resources: '参考资源',
@@ -1100,7 +1114,6 @@ export default {
       defaultProfile: '默认配置',
     },
     audit: {
-      eyebrow: 'Accountability',
       title: '审计日志',
       description: '按时间查看登录、任务操作与运行设置变更留下的服务端记录。',
       empty: '尚无审计记录。',
@@ -1114,7 +1127,6 @@ export default {
       viewDetails: '展开',
     },
     administrators: {
-      eyebrow: 'Access control',
       title: '管理员',
       description: '查看具有管理后台访问权限的账户及其当前状态。',
       empty: '尚未创建管理员账户。',

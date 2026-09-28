@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import os
 import re
 from pathlib import Path
 
@@ -125,6 +126,33 @@ def sanitize_diagnostic_text(value: str) -> str:
         tail = encoded[-tail_budget:].decode("utf-8", errors="ignore")
         return head + marker.decode("ascii") + tail
     return without_paths
+
+
+def read_admin_diagnostic(runtime_dir: Path, task_id: str, diagnostic_id: str) -> tuple[str | None, bool]:
+    """Administrator-only, bounded traceback; never an arbitrary file reader."""
+    try:
+        path = diagnostic_path(runtime_dir, task_id, diagnostic_id)
+    except ValueError:
+        return None, False
+    # Older deployments stored details in .log before introducing .private.log.
+    for source in (path.with_suffix(".private.log"), path):
+        try:
+            descriptor = os.open(source, os.O_RDONLY | os.O_NOFOLLOW)
+            with os.fdopen(descriptor, "rb") as stream:
+                raw = stream.read(MAX_DIAGNOSTIC_BYTES + 1)
+                truncated = len(raw) > MAX_DIAGNOSTIC_BYTES
+                if truncated:
+                    stream.seek(-MAX_DIAGNOSTIC_BYTES, os.SEEK_END)
+                    # Drop a potentially partial sensitive line at the tail boundary.
+                    tail = stream.read(MAX_DIAGNOSTIC_BYTES).partition(b"\n")[2]
+                    raw = raw[:MAX_DIAGNOSTIC_BYTES] + b"\n[diagnostic truncated]\n" + tail
+        except FileNotFoundError:
+            continue
+        except OSError:
+            return None, False
+        text = sanitize_diagnostic_text(raw.decode("utf-8", errors="replace"))
+        return text or None, truncated or "[diagnostic truncated]" in text
+    return None, False
 
 
 def _read_source_tail(path: Path) -> str:

@@ -6,6 +6,7 @@ import { useI18n } from 'vue-i18n'
 
 import type { BusyAction, DesignPreflightResponse, DesignSpecification, SaveStatus } from '@/types/design'
 import SkippedTargetsNotice from '@/components/common/SkippedTargetsNotice.vue'
+import { algorithmLabel, referenceLabel } from '@/utils/versionLabels'
 
 const props = defineProps<{
   specification: DeepReadonly<DesignSpecification> | null
@@ -261,14 +262,14 @@ function warningLabel(code: string): string {
           <div>
             <dt>{{ $t('design.review.algorithmProfile') }}</dt>
             <dd>
-              {{ props.specification.experiment.algorithm_profile?.id ?? '—' }}
+              {{ algorithmLabel(props.specification.experiment.algorithm_profile?.id) }}
               ·
               {{ props.specification.experiment.algorithm_profile?.version ?? '—' }}
             </dd>
           </div>
           <div>
             <dt>{{ $t('design.review.reference') }}</dt>
-            <dd>{{ props.specification.preflight.reference_release_id }}</dd>
+            <dd>{{ referenceLabel(props.specification.preflight.reference_release_id) }}</dd>
           </div>
           <div v-if="props.specification.strategy.kind === 'regulatory'">
             <dt>{{ $t('design.review.contextId') }}</dt>

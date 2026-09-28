@@ -4,13 +4,13 @@
 
 ## 在线服务
 
-ContextTSS-CRISPR 在线服务对非商业用途免费开放。商业使用本网站提供的在线计算服务，请通过 [Contact](/contact) 联系授权。
+CATIG 在线服务对非商业用途免费开放。商业使用本网站提供的在线计算服务，请通过 [Contact](/contact) 联系授权。
 
 ## 自研源代码 · MIT License
 
 © 2026 Lv Qing. Developed and maintained by Lv Qing Lab.
 
-ContextTSS-CRISPR 自研源代码采用 MIT License，允许依照许可证使用、修改和再分发，包括商业用途。在线服务的使用限制不改变代码许可证授予的权利。
+CATIG 自研源代码采用 MIT License，允许依照许可证使用、修改和再分发，包括商业用途。在线服务的使用限制不改变代码许可证授予的权利。
 
 [MIT License](https://opensource.org/license/mit)
 

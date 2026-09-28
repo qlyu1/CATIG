@@ -14,6 +14,7 @@ from app.api.errors import install_exception_handlers
 from app.api.identification import router as identification_router
 from app.api.routes import router as api_router
 from app.db import Database
+from app.examples.routes import router as examples_router
 from app.settings import Settings, get_settings
 
 REQUEST_ID_PATTERN = re.compile(r"^[A-Za-z0-9_-]{8,80}$")
@@ -58,6 +59,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(api_router)
     app.include_router(identification_router)
     app.include_router(admin_router)
+    app.include_router(examples_router)
     return app
 
 

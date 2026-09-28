@@ -5,12 +5,14 @@ import { useResultBrowser } from './useResultBrowser'
 import type { GeneResultRow } from '@/services/tasks'
 import { evidenceGene } from '@/test/guideEvidence'
 const api = vi.hoisted(() => ({ getResultGenes: vi.fn(), getResultGene: vi.fn(), exportResultCsv: vi.fn() }))
+const examples = vi.hoisted(() => ({ getExampleGenes: vi.fn(), getExampleGene: vi.fn(), exportExampleCsv: vi.fn() }))
 vi.mock('@/services/tasks', () => api)
+vi.mock('@/services/examples', () => examples)
 enableAutoUnmount(afterEach)
 beforeEach(() => { vi.resetAllMocks(); api.getResultGenes.mockResolvedValue({ items: [], total: 0, page: 1, page_size: 20 }) })
 afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks(); vi.unstubAllGlobals() })
-function setup() {
-  const identity = reactive({ taskId: 'tsk_a', token: 'tat_a' })
+function setup(publicExample = false) {
+  const identity = reactive({ taskId: 'tsk_a', token: publicExample ? '' : 'tat_a', publicExample })
   let browser!: ReturnType<typeof useResultBrowser>
   const wrapper = mount(defineComponent({ setup() { browser = useResultBrowser(() => identity); return () => null } }))
   return { browser, identity, wrapper }
@@ -21,6 +23,17 @@ function deferred<T>() {
   return { promise, resolve }
 }
 const row = { gene_id: 'GENE_A', gene_symbol: 'A', status: 'designed' } as GeneResultRow
+it('browses public examples without private task API calls or tokens', async () => {
+  examples.getExampleGenes.mockResolvedValue({ items: [row], total: 1, page: 1, page_size: 20 })
+  examples.getExampleGene.mockResolvedValue(evidenceGene())
+  const { browser } = setup(true)
+  await flushPromises()
+  expect(examples.getExampleGenes).toHaveBeenCalledWith('tsk_a', expect.objectContaining({ page: 1 }), expect.any(AbortSignal))
+  expect(api.getResultGenes).not.toHaveBeenCalled()
+  await browser.openGene(row)
+  expect(examples.getExampleGene).toHaveBeenCalledWith('tsk_a', 'GENE_A', expect.any(AbortSignal))
+  expect(api.getResultGene).not.toHaveBeenCalled()
+})
 it('debounces searches and discards late pages after filter or task changes', async () => {
   vi.useFakeTimers()
   const { browser, identity } = setup()

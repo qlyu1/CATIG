@@ -1,4 +1,4 @@
-# ContextTSS-CRISPR 结果说明 / Results guide
+# CATIG 结果说明 / Results guide
 
 任务 ID / Task ID: `{{TASK_ID}}`
 

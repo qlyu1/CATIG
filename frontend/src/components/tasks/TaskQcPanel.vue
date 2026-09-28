@@ -4,6 +4,7 @@ import { useI18n } from 'vue-i18n'
 
 import type { QcDocument, ResultOverview } from '@/services/tasks'
 import { resultLimitationKeys } from '@/constants/resultLimitations'
+import { algorithmLabel, referenceLabel } from '@/utils/versionLabels'
 
 const props = defineProps<{
   qc: QcDocument
@@ -45,8 +46,8 @@ function evidence(code: string): string[] {
     ['failed', summary.failed_target_count], ['selected', summary.selected_guide_count],
   ]
   if (code === 'VERSIONS_PINNED') entries = [
-    ['algorithm', props.result.algorithm_profile_id], ['version', props.result.algorithm_profile_version],
-    ['reference', props.result.reference_release_id],
+    ['algorithm', algorithmLabel(props.result.algorithm_profile_id)], ['version', props.result.algorithm_profile_version],
+    ['reference', referenceLabel(props.result.reference_release_id)],
   ]
   return entries.filter(([, value]) => value != null).map(([key, value]) => t(`task.results.qc.evidence.${key}`, { value: value! }))
 }

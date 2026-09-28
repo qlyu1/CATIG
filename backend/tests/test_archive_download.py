@@ -70,7 +70,7 @@ async def test_archive_download_is_authorized_complete_and_temporary(
             readme = archive.read("README.md").decode("utf-8")
             assert task_id in readme
             assert "Results guide" in readme
-            assert "ContextTSS-CRISPR" in readme
+            assert "CATIG" in readme
             assert "结果说明" in readme
             assert "{{" not in readme
             assert auth["Authorization"].removeprefix("Task ") not in readme

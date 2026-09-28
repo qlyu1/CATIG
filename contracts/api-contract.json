@@ -229,6 +229,22 @@
             "title": "Artifacts",
             "type": "array"
           },
+          "diagnostic_log": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Diagnostic Log"
+          },
+          "diagnostic_log_truncated": {
+            "default": false,
+            "title": "Diagnostic Log Truncated",
+            "type": "boolean"
+          },
           "error_message": {
             "anyOf": [
               {
@@ -354,6 +370,11 @@
           "id": {
             "title": "Id",
             "type": "string"
+          },
+          "is_example": {
+            "default": false,
+            "title": "Is Example",
+            "type": "boolean"
           },
           "mode": {
             "$ref": "#/components/schemas/CrisprMode"
@@ -1472,6 +1493,20 @@
           "updated_at"
         ],
         "title": "DesignTaskSnapshot",
+        "type": "object"
+      },
+      "ExampleUpdateRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "is_example": {
+            "title": "Is Example",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "is_example"
+        ],
+        "title": "ExampleUpdateRequest",
         "type": "object"
       },
       "Experiment": {
@@ -3438,6 +3473,44 @@
         "title": "ProjectMetadata",
         "type": "object"
       },
+      "PublicExampleDetail": {
+        "additionalProperties": false,
+        "properties": {
+          "qc": {
+            "$ref": "#/components/schemas/QcDocument"
+          },
+          "result": {
+            "$ref": "#/components/schemas/ResultOverview"
+          },
+          "task": {
+            "$ref": "#/components/schemas/DesignTaskSnapshot"
+          }
+        },
+        "required": [
+          "task",
+          "result",
+          "qc"
+        ],
+        "title": "PublicExampleDetail",
+        "type": "object"
+      },
+      "PublicExampleList": {
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/DesignTaskSnapshot"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "PublicExampleList",
+        "type": "object"
+      },
       "QcCheck": {
         "additionalProperties": false,
         "properties": {
@@ -4575,7 +4648,7 @@
     }
   },
   "info": {
-    "title": "ContextTSS-CRISPR",
+    "title": "CATIG",
     "version": "0.1.0"
   },
   "openapi": "3.1.0",
@@ -5173,6 +5246,22 @@
             }
           },
           {
+            "in": "query",
+            "name": "is_example",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Is Example"
+            }
+          },
+          {
             "in": "cookie",
             "name": "vivo_sgrna_admin_session",
             "required": false,
@@ -5404,6 +5493,90 @@
           }
         },
         "summary": "Cancel Task As Admin",
+        "tags": [
+          "Administration"
+        ]
+      }
+    },
+    "/api/v1/admin/tasks/{task_id}/example": {
+      "patch": {
+        "operationId": "update_task_example_api_v1_admin_tasks__task_id__example_patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "task_id",
+            "required": true,
+            "schema": {
+              "title": "Task Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-CSRF-Token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Csrf-Token"
+            }
+          },
+          {
+            "in": "cookie",
+            "name": "vivo_sgrna_admin_session",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Vivo Sgrna Admin Session"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExampleUpdateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminTaskSummary"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Update Task Example",
         "tags": [
           "Administration"
         ]
@@ -6482,6 +6655,308 @@
         "summary": "Retry Design Task Run",
         "tags": [
           "Design Tasks"
+        ]
+      }
+    },
+    "/api/v1/examples": {
+      "get": {
+        "operationId": "list_examples_api_v1_examples_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicExampleList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Examples",
+        "tags": [
+          "Public Examples"
+        ]
+      }
+    },
+    "/api/v1/examples/{task_id}": {
+      "get": {
+        "operationId": "read_example_api_v1_examples__task_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "task_id",
+            "required": true,
+            "schema": {
+              "title": "Task Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicExampleDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Read Example",
+        "tags": [
+          "Public Examples"
+        ]
+      }
+    },
+    "/api/v1/examples/{task_id}/archive": {
+      "get": {
+        "operationId": "example_archive_api_v1_examples__task_id__archive_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "task_id",
+            "required": true,
+            "schema": {
+              "title": "Task Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Example Archive",
+        "tags": [
+          "Public Examples"
+        ]
+      }
+    },
+    "/api/v1/examples/{task_id}/result/export": {
+      "get": {
+        "operationId": "example_csv_api_v1_examples__task_id__result_export_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "task_id",
+            "required": true,
+            "schema": {
+              "title": "Task Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "kind",
+            "required": false,
+            "schema": {
+              "default": "genes",
+              "enum": [
+                "genes",
+                "guides"
+              ],
+              "title": "Kind",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "include_backups",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Include Backups",
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Example Csv",
+        "tags": [
+          "Public Examples"
+        ]
+      }
+    },
+    "/api/v1/examples/{task_id}/result/genes": {
+      "get": {
+        "operationId": "example_genes_api_v1_examples__task_id__result_genes_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "task_id",
+            "required": true,
+            "schema": {
+              "title": "Task Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "default": "",
+              "maxLength": 128,
+              "title": "Q",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "default": "all",
+              "enum": [
+                "all",
+                "designed",
+                "partial",
+                "failed",
+                "skipped"
+              ],
+              "title": "Status",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "default": 1,
+              "maximum": 1000000,
+              "minimum": 1,
+              "title": "Page",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page_size",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Page Size",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GeneResultPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Example Genes",
+        "tags": [
+          "Public Examples"
+        ]
+      }
+    },
+    "/api/v1/examples/{task_id}/result/genes/{gene_id}": {
+      "get": {
+        "operationId": "example_gene_api_v1_examples__task_id__result_genes__gene_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "task_id",
+            "required": true,
+            "schema": {
+              "title": "Task Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "gene_id",
+            "required": true,
+            "schema": {
+              "title": "Gene Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GeneDesignResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Example Gene",
+        "tags": [
+          "Public Examples"
         ]
       }
     },

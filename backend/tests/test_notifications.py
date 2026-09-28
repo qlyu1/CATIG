@@ -63,7 +63,12 @@ async def test_task_email_is_queued_and_delivered_after_terminal_state(
 
         delivered: list[tuple[str, str, str]] = []
 
-        async def fake_send(_config: object, recipient: str, subject: str, body: str) -> None:
+        async def fake_send(
+            _config: object, recipient: str, subject: str, body: str, *, html_body: str | None = None
+        ) -> None:
+            assert html_body is not None
+            assert "查看结果" in html_body
+            assert task_id in html_body
             delivered.append((recipient, subject, body))
             if scenario == "retry_in_flight":
                 async with database.sessions() as session:
@@ -102,7 +107,7 @@ async def test_task_email_is_queued_and_delivered_after_terminal_state(
         assert result is not None
         assert result.status == ("superseded" if scenario == "retry_in_flight" else "sent")
         assert delivered and delivered[0][0] == "researcher@example.org"
-        assert delivered[0][1].startswith("ContextTSS-CRISPR ")
+        assert delivered[0][1].startswith("CATIG ")
         assert task_id in delivered[0][2]
 
         async with database.sessions() as session:

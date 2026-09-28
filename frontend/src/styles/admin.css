@@ -12,6 +12,9 @@
   background: var(--surface-raised);
 }
 
+.admin-page.admin-page--settings { width: min(100%, 68rem); }
+.admin-panel > .admin-table-wrap:first-child { border-radius: var(--radius-card) var(--radius-card) 0 0; }
+
 .admin-panel__heading {
   display: flex;
   align-items: start;
@@ -46,7 +49,7 @@
 .admin-table {
   width: 100%;
   border-collapse: collapse;
-  color: var(--text-muted);
+  color: var(--text-strong);
   font-size: var(--font-size-dense);
   font-variant-numeric: tabular-nums;
   text-align: left;
@@ -63,8 +66,7 @@
   color: var(--text-muted);
   font-size: var(--font-size-caption);
   font-weight: 700;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  background: var(--surface-neutral);
   white-space: nowrap;
 }
 
@@ -73,7 +75,7 @@
 }
 
 .admin-table tbody tr:hover {
-  background: color-mix(in srgb, var(--accent-soft) 22%, transparent);
+  background: var(--surface-neutral);
 }
 
 .admin-code {
@@ -84,7 +86,7 @@
 }
 
 .admin-muted {
-  color: var(--text-soft);
+  color: var(--text-muted);
 }
 
 .admin-pagination {
@@ -121,8 +123,6 @@
   color: var(--text-muted);
   font-size: var(--font-size-caption);
   font-weight: 650;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
 }
 
 .admin-definition-list dd {

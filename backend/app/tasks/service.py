@@ -250,7 +250,7 @@ async def retry_design_task(
     """
 
     task = await get_design_task(session, task_id=task_id, access_token=access_token)
-    if task.status not in {TaskStatus.FAILED.value, TaskStatus.INTERRUPTED.value}:
+    if task.is_example or task.status not in {TaskStatus.FAILED.value, TaskStatus.INTERRUPTED.value}:
         raise TaskServiceError(
             "TASK_NOT_RETRYABLE",
             "Only failed or interrupted tasks can be retried",
@@ -263,6 +263,7 @@ async def retry_design_task(
         .where(
             DesignTaskRecord.id == task.id,
             DesignTaskRecord.status == task.status,
+            DesignTaskRecord.is_example.is_(False),
         )
         .values(
             status=TaskStatus.QUEUED.value,

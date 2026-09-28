@@ -17,7 +17,7 @@ class Settings(BaseSettings):
         extra="ignore",
     )
 
-    app_name: str = "ContextTSS-CRISPR"
+    app_name: str = "CATIG"
     environment: str = "development"
     debug: bool = False
     api_host: str = "127.0.0.1"

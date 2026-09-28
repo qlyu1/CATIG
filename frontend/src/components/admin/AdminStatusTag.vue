@@ -11,7 +11,7 @@ const { t } = useI18n()
 
 const type = computed<'default' | 'info' | 'success' | 'warning' | 'error'>(() => {
   if (props.status === 'completed') return 'success'
-  if (props.status === 'failed' || props.status === 'cancelled') return 'error'
+  if (props.status === 'failed') return 'error'
   if (props.status === 'cancelling' || props.status === 'interrupted') return 'warning'
   if (props.status === 'running') return 'info'
   return 'default'

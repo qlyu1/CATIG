@@ -1,4 +1,4 @@
-# ContextTSS-CRISPR v2 总体架构
+# CATIG v2 总体架构
 
 > 状态：Maintained（R1 方案）  
 > 架构版本：1.0  
@@ -28,7 +28,7 @@
 2. 运行时依赖范围限定为 `sgRNA-v2/` 内的应用代码、配置和受控资源。
 3. 科学规则统一进入版本化 `contexttss-crispr-v2` Profile。
 4. 参考资源放在 `sgRNA-v2/reference-data/`，通过 manifest 和 checksum 管理。
-5. Git 跟踪资源 manifest、schema 和小型 fixture；大型资源由部署系统以只读方式挂载到项目目录。
+5. Git 跟踪 `scripts/data/` 中的下载清单、schema 和小型 fixture；运行资源及其 manifest 由构建脚本生成，以只读方式挂载到项目目录。
 
 ### 2.2 模块化单体、进程分离
 
@@ -127,7 +127,7 @@ sgRNA-v2/
 ├── deploy/                    # Nginx、Docker和Compose
 │   ├── compose.yml             # 正式部署，引用固定镜像
 │   └── compose.build.yml       # 本地开发/联调，源码挂载并构建
-├── reference-data/            # 项目自有参考资源、manifest追踪、大文件Git忽略
+├── reference-data/            # 构建生成的参考资源和 manifest，Git 忽略
 ├── docs/
 │   ├── README.md
 │   ├── architecture.md
@@ -168,7 +168,7 @@ backend/app/
 - 后端采用轻量业务模块，当前按 `design`、`tasks`、`resources`、`worker` 和 `api` 组织，管理能力实现时新增 `admin`。
 - `design` 的依赖范围限定为领域模型、算法规则与显式资源输入。
 - 新业务目录随实际代码和清晰职责边界建立。
-- `reference-data/` 保存正式参考数据；Git 跟踪 manifest、schema 和小型 fixture，大型文件由部署系统管理。
+- `reference-data/` 保存正式参考数据及生成的 manifest；Git 跟踪下载清单、schema 和小型 fixture，原始与运行数据目录由部署环境管理。
 - 任务产物保存在 `runtime/tasks/<task-public-id>/`，由备份与保留策略管理。
 
 ## 6. 前端边界

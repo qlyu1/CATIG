@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { referenceLabel } from '@/utils/versionLabels'
 import type { DeepReadonly } from 'vue'
 import { NAlert, NButton, NCheckbox, NFormItem, NInputNumber, NSelect, NSpin, NSwitch, NTag } from 'naive-ui'
 import { computed, useId } from 'vue'
@@ -360,7 +361,7 @@ function updateTssPolicy(value: TssPolicy): void {
         <div class="preflight-reference">
           <div>
             <span>{{ $t('design.strategy.referenceRelease') }}</span>
-            <strong>{{ props.preflight.preflight.reference_release_id }}</strong>
+            <strong>{{ referenceLabel(props.preflight.preflight.reference_release_id) }}</strong>
           </div>
           <div>
             <span>{{ $t('design.strategy.validUntil') }}</span>

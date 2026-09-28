@@ -29,7 +29,7 @@ describe.each(['zh-CN', 'en-US'] as const)('Home page in %s', locale => {
   it('introduces supported modes, scope and outputs without duplicating the submission instructions', async () => {
     const { wrapper, t } = await render()
     expect(wrapper.findAll('h1')).toHaveLength(1)
-    expect(wrapper.get('h1').text()).toBe(t('home.title'))
+    expect(wrapper.get('h1').text()).toBe(t('common.productName'))
     expect(wrapper.findAll('.mode-link h3').map(item => item.text())).toEqual(['CRISPRi', 'CRISPRa', 'CRISPR-KO'])
     expect(wrapper.get('.supported-scope').text()).toContain('hg38')
     expect(wrapper.get('.supported-scope').text()).toContain('mm10')

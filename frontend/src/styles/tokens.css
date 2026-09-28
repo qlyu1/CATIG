@@ -3,6 +3,8 @@
   --font-mono: "SFMono-Regular", Consolas, "Liberation Mono", monospace;
   --surface-canvas: #f4f7f3;
   --surface-raised: #ffffff;
+  --surface-featured: #e5f1ea;
+  --surface-neutral: #f5f6f8;
   --text-strong: #13231c;
   --text-muted: #53655c;
   --text-soft: #7c8b83;
@@ -28,6 +30,8 @@
 html.dark {
   --surface-canvas: #101613;
   --surface-raised: #17201b;
+  --surface-featured: #142c22;
+  --surface-neutral: #111917;
   --text-strong: #edf5f0;
   --text-muted: #aebdb5;
   --text-soft: #7f9188;

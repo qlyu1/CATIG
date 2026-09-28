@@ -35,6 +35,8 @@ describe.each(['zh-CN', 'en-US'] as const)('Public footer in %s', locale => {
   it('keeps one shared footer after main content across public pages', async () => {
     const { wrapper, router } = await setup()
     const footer = wrapper.get('.app-footer').element
+    expect(wrapper.get('.app-footer').classes()).toContain('site-footer')
+    expect(wrapper.get('.app-footer').classes()).not.toContain('page-width')
     expect(wrapper.findAll('footer')).toHaveLength(1)
     for (const path of ['/design', '/design/test?step=review', '/tasks', '/tasks/tsk_test', '/admin/login', '/']) {
       await router.push(path)
@@ -43,6 +45,7 @@ describe.each(['zh-CN', 'en-US'] as const)('Public footer in %s', locale => {
       expect(wrapper.get('.app-footer').element).toBe(footer)
       expect(wrapper.find('main .app-footer').exists()).toBe(false)
       expect(wrapper.get('main').element.nextElementSibling).toBe(footer)
+      expect(wrapper.get('main').classes().includes('site-main--login')).toBe(path === '/admin/login')
     }
     expect(wrapper.findAll('h1')).toHaveLength(1)
   })

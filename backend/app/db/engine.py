@@ -24,7 +24,7 @@ class Database:
     def _create_engine(self) -> AsyncEngine:
         url = make_url(self.database_url)
         if url.get_backend_name() != "sqlite":
-            raise ValueError("ContextTSS-CRISPR v2 currently supports SQLite only")
+            raise ValueError("CATIG v2 currently supports SQLite only")
 
         engine = create_async_engine(
             self.database_url,

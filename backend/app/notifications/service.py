@@ -13,8 +13,9 @@ from app.db import Database, DesignTaskRecord, TaskEmailNotificationRecord
 from app.notifications.config import EmailConfig, read_email_config
 from app.notifications.email import EmailDeliveryError, send_message
 from app.notifications.security import NotificationTokenError, decrypt_access_token, encrypt_access_token
+from app.notifications.templates import render_task_message
 from app.settings import Settings
-from app.tasks.models import TERMINAL_TASK_STATUSES, TaskStatus
+from app.tasks.models import TERMINAL_TASK_STATUSES
 
 
 @dataclass(frozen=True)
@@ -125,8 +126,11 @@ async def deliver_one_pending_notification(database: Database, settings: Setting
 
     try:
         token = decrypt_access_token(record.access_token_ciphertext, settings.task_token_secret.get_secret_value())
-        subject, body = _task_message(config, task, token)
-        await asyncio.wait_for(send_message(config, record.recipient_email, subject, body), timeout=delivery_timeout)
+        subject, body, html_body = _task_message(config, task, token)
+        await asyncio.wait_for(
+            send_message(config, record.recipient_email, subject, body, html_body=html_body),
+            timeout=delivery_timeout,
+        )
     except (NotificationTokenError, EmailDeliveryError, TimeoutError):
         retry = record.attempt_count < config.max_attempts
         status = "pending" if retry else "failed"
@@ -163,23 +167,13 @@ async def deliver_one_pending_notification(database: Database, settings: Setting
     return NotificationDelivery(notification_id=record.id, status="sent" if updated else "superseded")
 
 
-def _task_message(config: EmailConfig, task: DesignTaskRecord, token: str) -> tuple[str, str]:
+def _task_message(config: EmailConfig, task: DesignTaskRecord, token: str) -> tuple[str, str, str]:
     specification = task.specification
     project = str(specification.get("project", {}).get("name", task.public_id))
-    status = TaskStatus(task.status)
-    label = {
-        TaskStatus.COMPLETED: "已完成 / completed",
-        TaskStatus.FAILED: "失败 / failed",
-        TaskStatus.CANCELLED: "已取消 / cancelled",
-        TaskStatus.INTERRUPTED: "已中断 / interrupted",
-    }.get(status, status.value)
-    link = f"{config.frontend_base_url}/tasks/{quote(task.public_id, safe='')}#access_token={quote(token, safe='')}"
-    subject = f"ContextTSS-CRISPR 任务{label} · {project}"
-    body = (
-        f"项目: {project}\n"
-        f"任务 ID: {task.public_id}\n"
-        f"状态: {label}\n\n"
-        f"打开任务: {link}\n\n"
-        "该链接包含此任务的访问凭据, 请勿转发给不可信人员。"
+    link = (
+        f"{config.frontend_base_url.rstrip('/')}/tasks/{quote(task.public_id, safe='')}"
+        f"#access_token={quote(token, safe='')}"
     )
-    return subject, body
+    return render_task_message(
+        project=project, task_id=task.public_id, status=task.status, link=link,
+    )

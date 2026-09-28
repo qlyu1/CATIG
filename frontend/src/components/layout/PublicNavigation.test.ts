@@ -27,9 +27,9 @@ describe.each(['zh-CN', 'en-US'])('public navigation in %s', locale => {
       },
     })
     const header = wrapper.get('.desktop-navigation')
-    expect(wrapper.get('.brand').text()).toBe('ContextTSS-CRISPR')
-    expect(wrapper.get('.brand').attributes('aria-label')).toBe('ContextTSS-CRISPR')
-    expect(wrapper.get('.app-footer__name').text()).toBe('ContextTSS-CRISPR')
+    expect(wrapper.get('.brand').text()).toBe('CATIG')
+    expect(wrapper.get('.brand').attributes('aria-label')).toBe('CATIG')
+    expect(wrapper.get('.app-footer__name').text()).toBe('CATIG')
     expect(header.findAll('a').map(a => a.attributes('href'))).toEqual(['/', '/design', '/tasks', '/methods', '/help'])
     expect(header.get('a[href="/methods"]').text()).toBe(locale === 'zh-CN' ? '方法' : 'Methods')
     expect(header.get('a[href="/help"]').text()).toBe(locale === 'zh-CN' ? '帮助' : 'Help')

@@ -1,6 +1,6 @@
-# ContextTSS-CRISPR v2
+# CATIG v2
 
-ContextTSS-CRISPR v2 是面向研究人员的 sgRNA 设计与评估平台，提供 human/mouse 基因组支持以及 CRISPRi、CRISPRa 和 CRISPR-KO 多种设计模式。用户选择实验设计目标，服务端根据已批准的算法 Profile 组合候选生成、活性评分、脱靶评估和文库筛选组件。算法组件通过明确的端口解析，模式策略与具体工具解耦，便于在完成验证后增加新的核酸酶、评分模型或设计模式。系统采用前后端分离架构：Vue 3 用户端负责交互，FastAPI 提供 API，Design Worker 执行长时算法任务，SQLite 保存任务元数据，版本化参考数据保证结果可追溯。
+CATIG（Context-Aware TSS Informed Guide RNA）是面向研究人员的 sgRNA 设计与评估平台，提供 human/mouse 基因组支持以及 CRISPRi、CRISPRa 和 CRISPR-KO 多种设计模式。用户选择实验设计目标，服务端根据已批准的算法 Profile 组合候选生成、活性评分、脱靶评估和文库筛选组件。算法组件通过明确的端口解析，模式策略与具体工具解耦，便于在完成验证后增加新的核酸酶、评分模型或设计模式。系统采用前后端分离架构：Vue 3 用户端负责交互，FastAPI 提供 API，Design Worker 执行长时算法任务，SQLite 保存任务元数据，版本化参考数据保证结果可追溯。
 
 ## 项目结构
 
@@ -51,6 +51,8 @@ pnpm install --frozen-lockfile
 
 ### 启动开发服务
 
+首次使用先完成下文的[参考数据准备](#参考数据)，再启动计算服务。
+
 在项目根目录启动 API 和 Design Worker：
 
 ```bash
@@ -88,131 +90,128 @@ Conda 环境使用 `conda run -n <环境名> vivo-sgrna-api-contract` 执行契�
 
 ## 参考数据
 
-生产运行所需的 FASTA、GENCODE GTF、FANTOM5 annotation/coordinate/TPM、liftover 和 CRISPRitz 资源由部署环境提供，Git 仓库仅保存资源清单和小型测试数据。参考数据构建器采用离线模式，输入范围限定为显式路径，运行时资源统一来自 V2 的 `reference-data/`。
+Git 仓库保存下载清单、构建脚本、schema 和小型测试数据。`raw-data/` 保存原始文件，`reference-data/` 保存运行资源，两个目录均不提交 Git。完整流程为：**下载 → 离线构建 → 校验 → 启动服务**。
 
-脱靶搜索使用 CRISPRitz 2.6.6 的无损种子索引加速实现。参考数据保留原始工具、
-`tool/sourceCode/CRISPRofiler/` C++ 源码、完整搜索基因组和 CFD 参数；构建过程保持参考数据只读。
-`./scripts/dev.sh all` 或 `./scripts/dev.sh worker` 自动编译并复用 `runtime/native/` 中的本机程序，
-源码变化后自动重新编译。Docker 镜像构建时完成 Linux 编译，最终镜像保留运行库、编译产物和源码许可信息，不安装编译器。
-编译缓存由源码及平台摘要标识；镜像与挂载参考源码不匹配时，Worker 在领取任务前报错，重新构建镜像即可。
+### 首次准备
 
-### 基因 ID 映射
-
-输入识别使用本地 HGNC / MGI 映射，并关联当前 GENCODE 注释。API 运行期间无需访问 UniProt。
-官方原始文件按以下路径保存，保持 TSV 内容及原有压缩格式：
-
-```text
-raw-data/identifiers/
-├── human/hgnc_complete_set.txt
-├── mouse/MRK_Sequence.rpt
-├── mouse/MRK_List2.rpt.gz
-└── mouse/MGI_Gene_Model_Coord.rpt
-```
-
-来源：[HGNC complete set](https://storage.googleapis.com/public-download-files/hgnc/tsv/tsv/hgnc_complete_set.txt)、
-[MGI Sequence](https://www.informatics.jax.org/downloads/reports/MRK_Sequence.rpt)、
-[MGI 名称与别名](https://www.informatics.jax.org/downloads/reports/MRK_List2.rpt.gz)、
-[MGI 基因关联](https://www.informatics.jax.org/downloads/reports/MGI_Gene_Model_Coord.rpt)。
-小鼠报告通过 MGI ID 关联，仅导入 Gene / Pseudogene 记录；GRCm39 报告仅用于 ID 映射，设计坐标继续来自项目的 mm10 注释。
-
-已有运行时参考数据时，在项目根目录执行：
+在项目根目录执行。构建环境需要 Python 后端依赖和支持 OpenMP 的 GCC；环境初始化见上文。原始数据、解压后的 FASTA、脱靶搜索分片和暂存输出会同时占用磁盘，请预留数十 GB 空间；重建时还需容纳现有参考目录。建议在稳定网络和本地磁盘上运行。
 
 ```bash
 source backend/.venv/bin/activate
-python scripts/prepare_reference_data.py --identifiers-only --raw-dir ./raw-data --output-dir ./reference-data --release-id identifiers-2026.09.18
-# --identifiers-only 仅更新基因映射；--raw-dir 为包含 identifiers/ 的原始数据目录；
-# --output-dir 为已有参考数据目录；--release-id 标记本次映射版本。
+# venv 环境；Conda 用户改用 conda activate <后端环境名>。
 
-python scripts/verify_reference_data.py --require-complete
-# 校验文件及映射索引与当前注释的一致性；--deep 可额外核验全部文件内容。
-```
+python scripts/download_reference_data.py --list
+# 仅查看完整下载清单及地址，不下载、不创建数据目录。
 
-Conda 环境先执行 `conda activate <后端环境名>`，再运行相同 Python 命令。
-更新时替换以上官方文件、重新执行命令并重启 API；GENCODE/TSS 注释数据库更新后也应重建映射。
-构建器先在临时文件中解析和校验，成功后替换 `reference-data/identifiers/identifiers.sqlite3` 并更新资源清单。
-来源地址、原始文件 SHA-256、构建时间、映射版本和注释 SHA-256 保存在索引内部；构建失败保留现有索引。
-控制台输出关联数量、歧义及未关联数量。多义 ID 保留为歧义，未被当前注释收录的基因不进入设计；纯数字按 NCBI Gene ID 查询，PubMed 文献编号不作为基因标识。
-
-完整构建时，原始数据根目录包含 `identifiers/` 即同步生成映射索引；也可在完整参考数据构建完成后使用上述命令单独准备。
-
-### 构建与校验
-
-TSS 补充注释原始文件保存在 `raw-data/annotations/`，按物种、来源和版本组织：
-
-- `human/mane/v1.5/`：MANE v1.5 summary、版本说明和 GRCh38.p14 染色体名称映射。
-- `mouse/refseq/108.20200622/`：GRCm38.p6 RefSeq GFF（包含 Select 标记）、染色体名称映射、发布说明及官方校验清单。
-- `mouse/ncbi-gene/2026-09-10/`：NCBI Gene ID 与 Ensembl Gene ID 的映射快照；导入时筛选 taxon `10090` 并检查映射唯一性。
-- `mouse/ensembl/100/`：与 GENCODE M25 对应的 Ensembl 100 基因、转录本和表结构元数据，用于读取官方 canonical 转录本标识。
-
-下载地址、文件大小、SHA-256 及校验结果记录在本地 [数据来源清单](raw-data/sources.json)。
-`raw-data/` 用于保存原始输入，排除在 Git 和 Docker 构建上下文之外；`reference-data/` 用于保存构建后的运行时资源。
-上述目录仅包含新增 TSS 注释。已有完整运行时参考数据时，可仅发布注释更新。在项目根目录激活后端环境后执行：
-
-```bash
-source backend/.venv/bin/activate
+python scripts/download_reference_data.py --raw-dir ./raw-data
+# 下载全部原始输入；已校验文件自动复用，中断后重新执行同一命令。
 
 python scripts/prepare_reference_data.py \
-  --tss-only \
-  --tss-sources ./raw-data/sources.json \
+  --raw-dir ./raw-data \
   --output-dir ./reference-data \
-  --release-id contexttss-crispr-reference-2026.09-tss5
+  --release-id catig-reference-2026.09
+# 自动读取 raw-data/sources.json，构建人鼠完整参考资源；输出目录须尚不存在。
 
-python scripts/prepare_reference_data.py --identifiers-only --raw-dir ./raw-data --output-dir ./reference-data --release-id identifiers-2026.09.18
-
-python scripts/verify_reference_data.py --require-complete
+python scripts/verify_reference_data.py --deep --require-complete
+# 校验全部文件内容、必需资源、数据库表、物种覆盖、TSS 来源、表达矩阵与搜索基因组。
 ```
 
-Conda 环境使用 `conda activate <后端环境名>` 替代上面的 venv 激活命令。
-当前运行时注释为 `contexttss-crispr-reference-2026.09-tss4`，包含逐峰身份核验和关联冲突审计。上面的 `tss5` 是下一次重建的示例发布标识。算法优先检查可靠 FANTOM 峰；启用回退后，仅在缺少该基因的 FANTOM 注释时使用通用 TSS。活性或检出比例不足、关联歧义、坐标不可用及候选不足均不触发缺失注释回退。完整规则见 [算法说明](docs/algorithm.md)。更新后重启 API 和 Worker，刷新前端并重新检查任务配置。
+首次构建成功后再启动 Worker。下载不需要后端环境（Python 标准库即可），构建和完整运行资源校验需要激活后端环境。
 
-本次名称统一只更新算法标识和参考发布清单，数据内容及校验值保持不变。部署时同步 `reference-data/manifests/resources.json` 并更新 API、Worker 和前端，无需重建大数据文件。已有数据的构建目录及来源版本保留原始名称；历史任务快照不改写。发布前等待运行中的任务结束，尚未执行的旧规则任务需取消后重新提交，未提交的草稿需重新检查配置。
+### 数据来源与版本
 
-`--tss-only` 更新既有参考目录中的注释和 FANTOM 基因身份关联；`--tss-sources` 指定含版本和校验值的原始文件清单；`--release-id` 每次使用新的发布标识。
-新数据库、来源归档和 `import-report.json` 保存在 `annotations/tss/<release-id>/`，校验完成后原子切换资源清单。构建失败时现有资源清单保持原状；原数据库保留以供人工回退。
+受版本控制的清单位于 [scripts/data/sources.json](scripts/data/sources.json)，覆盖：
 
-从完整原始数据构建全部运行资源时执行：
+- UCSC hg38 / mm10 FASTA，以及 hg19→hg38、mm9→mm10 坐标转换文件。
+- GENCODE human v48 / mouse M25 注释。
+- FANTOM5 phase1and2combined 人鼠 annotation、coordinates、TPM。
+- Human MANE Select v1.5、Mouse RefSeq 108.20200622、Ensembl 100 canonical 元数据及 NCBI Gene 映射。
+- HGNC complete set、MGI Sequence、名称与别名、基因关联报告。
+- 与构建机器匹配的 UCSC liftOver，以及固定提交的 CRISPRitz 源码、CFD 评分文件和许可文本。
+
+CRISPRitz 锁定提交 `eb51077e678ca7960d8302e3d4ba0103a6512b2d`，对应当前项目实际使用的源码及评分文件，并逐文件固定 SHA-256。`crispritz/2.6.6/` 是保留的运行资源目录标识，不表示从上游 `v2.6.6` 标签重新取文件。修改后的加速实现仍由项目维护，搜索与评分规则不变。使用和分发工具时遵守上游许可。
+
+下载完成后生成 `raw-data/download-inventory.json`（全部文件的来源、实际版本、时间、大小和 SHA-256）及 `raw-data/sources.json`（TSS 导入清单）。已有上游/固定校验值的文件必须匹配；其他文件经 HTTPS 获取并记录实际 SHA-256，记录本身不等同于上游独立校验。
+
+HGNC、MGI、NCBI Gene 与 UCSC 工具属于滚动更新来源。默认复用已记录的本地快照；明确更新时使用 `--refresh`。新日期下载的内容可能与历史发布不同，严格复现历史发布需保留对应原始快照及清单，不能只依赖同一个下载链接。
+
+### 下载参数
 
 ```bash
-./scripts/prepare_reference_data.py \
-  --raw-dir /data/sgrna/raw \
-  --tss-sources ./raw-data/sources.json \
+python scripts/download_reference_data.py --group identifiers
+# 仅下载基因 ID 映射；--group 可选 all（默认）、core、fantom、tss、identifiers、tools。
+# core 为基因组/GTF/chain，fantom 为表达数据，tss 为补充注释，tools 为工具及源码。
+
+python scripts/download_reference_data.py --group identifiers --refresh
+# 明确替换所选组的原始文件。单个新文件校验成功后才替换原文件。
+
+python scripts/download_reference_data.py --raw-dir /data/catig/raw --timeout 90 --retries 5
+# 指定保存目录、单次网络超时（秒）与失败后的重试次数；默认 60 秒、3 次重试。
+
+python scripts/download_reference_data.py --catalog ./scripts/data/sources.json --group tss --list
+# 指定来源清单并预览某一组。自定义清单沿用当前 schema、角色和版本约束。
+
+python scripts/download_reference_data.py --help
+# 查看全部参数。
+```
+
+每个成功文件都会记录到清单。临时下载使用 `.part`；服务器支持 Range 且内容有可靠校验依据时续传，否则重新下载。已有文件内容发生变化或尚无来源记录时，默认报错；确认替换后使用 `--refresh`。下载阶段不修改运行中的 `reference-data/`。
+
+### 重建与局部更新
+
+完整重建仍使用同一个构建器：
+
+```bash
+python scripts/prepare_reference_data.py \
+  --raw-dir /data/catig/raw \
   --output-dir ./reference-data \
-  --release-id contexttss-crispr-reference-2026.09 \
+  --release-id catig-reference-2026.10 \
   --replace
+# --replace 明确允许替换已有输出；--release-id 为本次独立发布标识。
+# 临时目录构建及运行资源检查通过后才切换正式目录，失败保留原目录。
 
-./scripts/verify_reference_data.py --deep --require-complete
+python scripts/prepare_reference_data.py \
+  --tss-only --tss-sources ./raw-data/sources.json \
+  --output-dir ./reference-data --release-id catig-reference-2026.10-tss
+# 仅更新已有参考目录的 TSS 注释和 FANTOM 基因关联；随后重建 ID 映射。
+
+python scripts/prepare_reference_data.py \
+  --identifiers-only --raw-dir ./raw-data \
+  --output-dir ./reference-data --release-id identifiers-2026.10
+# 仅更新 HGNC/MGI 映射。GENCODE/TSS 数据库变化后也需要重建该索引。
+
+python scripts/verify_reference_data.py --reference-root ./reference-data --deep --require-complete
+# 局部更新完成后检查整套资源，再重启 API 和 Worker。
 ```
 
-`--replace` 用于确认替换已有 `reference-data/` 的场景。构建过程先写入临时目录，资源、manifest 和 checksum 全部通过后执行原子替换；校验失败时保留现有目录。
-
-原始输入目录至少包含：
-
-```text
-/data/sgrna/raw/
-├── annotations/gencode.v48.annotation.gtf.gz
-├── annotations/gencode.vM25.annotation.gtf.gz
-├── genomes/hg38.fa.gz
-├── genomes/mm10.fa.gz
-├── liftover/liftOver
-├── liftover/hg19ToHg38.over.chain.gz
-├── liftover/mm9ToMm10.over.chain.gz
-├── fantom5/human/*ann*.txt.gz
-├── fantom5/human/*coord*.bed.gz
-├── fantom5/human/*tpm*.txt.gz
-├── fantom5/mouse/*ann*.txt.gz
-├── fantom5/mouse/*coord*.bed.gz
-├── fantom5/mouse/*tpm*.txt.gz
-└── crispritz/2.6.6/{tool,genomes/{hg38,mm10},pam}/
-```
-
-GTF、FASTA 和 FANTOM5 表格支持压缩或未压缩格式。FANTOM5 和 CRISPRitz 目录可分别通过 `--human-fantom-dir`、`--mouse-fantom-dir` 和 `--crispritz-dir` 显式指定。完整参数可通过以下命令查看：
+完整构建自动导入 TSS 和基因映射，缺少必要输入时提前报错。`--tss-sources PATH` 可指定其他 TSS 清单；`--schema PATH` 可指定资源 schema，默认使用仓库内的 `scripts/data/resource-manifest.schema.json`，首次构建无需已有参考目录。
 
 ```bash
-./scripts/prepare_reference_data.py --help
-./scripts/verify_reference_data.py --help
+python scripts/prepare_reference_data.py --raw-dir ./raw-data \
+  --human-fantom-dir /data/fantom/human --mouse-fantom-dir /data/fantom/mouse \
+  --crispritz-dir /data/crispritz --tss-sources ./raw-data/sources.json \
+  --schema ./scripts/data/resource-manifest.schema.json \
+  --output-dir ./reference-data --release-id catig-reference-local
+# 使用自备 FANTOM 和工具目录；CRISPRitz 输入包含 tool/sourceCode、评分参数和 LICENSE。
+
+python scripts/verify_reference_data.py --reference-root /data/catig/reference-data \
+  --manifest /data/catig/reference-data/manifests/resources.json --deep --require-complete
+# --manifest 默认位于所选 reference-root/manifests/resources.json，可显式指定。
 ```
 
-`prepare_reference_data.py` 的 `--raw-dir`、`--output-dir`、`--release-id`、`--schema` 用于指定输入、输出和 manifest 版本；`verify_reference_data.py` 的 `--reference-root`、`--manifest` 用于校验非默认目录，`--deep` 计算完整 checksum，`--require-complete` 将 pending checksum 视为失败。
+构建器从同一份 FASTA 生成所有脱靶搜索分片，保留全部序列（包括替代、未定位及线粒体序列）；线粒体靶点排除规则不等同于从脱靶参考中移除线粒体。原始工具源码和参考数据保持分离，运行时加速程序由 `dev.sh` 或 Docker 按源码摘要编译。
+
+### 仅构建 Docker 镜像
+
+构建机无需下载大型参考数据，只需获取工具组：
+
+```bash
+python3 scripts/download_reference_data.py --group tools
+./scripts/build.sh
+# 镜像只复制原始工具目录中的小型 C++ 源码和许可证，并在 Linux 构建阶段编译。
+```
+
+生产部署机使用已构建镜像，并挂载完整、已校验的 `reference-data/`，无需保留 `raw-data/`。镜像与参考数据必须使用相同的 CRISPRitz 源码提交；源码不匹配时 Worker 会拒绝执行任务。
 
 ## 开发脚本
 
@@ -451,6 +450,8 @@ make admin ADMIN_USER=moryu
 ```
 
 在 API 启动并完成数据库迁移后创建管理员，交互式输入密码；`ADMIN_USER` 默认为 `admin`。
+
+公开示例在后台「任务管理」配置：线上正常提交并完成计算后，点击任务的「更多操作 → 设为示例」。系统校验结果完整性，确认公开后，Help 自动展示入口。列表支持按示例/普通任务筛选；示例长期保留，取消示例后恢复普通清理规则。首次部署无需初始化示例或上传数据包；升级本功能需更新 API、Worker 和前端，Compose 在 API 启动时自动执行数据库迁移。参考数据不变。
 
 ```bash
 make stop SERVICES="api worker"

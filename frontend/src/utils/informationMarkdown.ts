@@ -33,11 +33,17 @@ export function renderInformationMarkdown(source: string) {
   const description = tokens[4]!.content
   const body = tokens.slice(6)
   const headings: { id: string, title: string }[] = []
+  const sectionStarts: number[] = []
   body.forEach((token, index) => {
     if (token.type !== 'heading_open' || token.tag !== 'h2') return
     const id = `section-${headings.length + 1}`
     token.attrSet('id', id)
     headings.push({ id, title: body[index + 1]!.content })
+    sectionStarts.push(index)
   })
-  return { title, description, headings, html: markdown.renderer.render(body, markdown.options, {}) }
+  const sections = headings.map((heading, index) => ({
+    ...heading,
+    html: markdown.renderer.render(body.slice(sectionStarts[index]! + 3, sectionStarts[index + 1]), markdown.options, {}),
+  }))
+  return { title, description, headings, sections, html: markdown.renderer.render(body, markdown.options, {}) }
 }

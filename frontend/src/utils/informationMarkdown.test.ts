@@ -11,6 +11,18 @@ const exampleLists = import.meta.glob<string>('../../public/help/examples/*.csv'
 const screenshots = import.meta.glob('../../public/help/*/*.png', { eager: true })
 
 describe('public Markdown documents', () => {
+  it.each(['zh-CN', 'en-US'])('provides independent contact sections from the same Markdown source in %s', locale => {
+    const { sections, headings } = renderInformationMarkdown(documents[`../../../docs/site/${locale}/contact.md`]!)
+    expect(sections.map(({ id, title }) => ({ id, title }))).toEqual(headings)
+    expect(sections).toHaveLength(3)
+    expect(sections[0]!.title).toBe('Lyu Lab')
+    expect(sections[0]!.html).toContain('mailto:qlyu@cqu.edu.cn')
+    expect(sections[0]!.html).toContain('Chongqing General Hospital')
+    expect(sections[1]!.html).not.toContain('mailto:')
+    expect(sections[2]!.html).toContain('href="/privacy"')
+    expect(sections.every(section => !section.html.includes('<h2'))).toBe(true)
+  })
+
   it.each(['zh-CN', 'en-US'])('keeps methods structured and preserves the scientific boundaries in %s', locale => {
     const { html, headings } = renderInformationMarkdown(documents[`../../../docs/site/${locale}/methods.md`]!)
     const page = new DOMParser().parseFromString(html, 'text/html')
@@ -76,7 +88,7 @@ describe('public Markdown documents', () => {
       expect(source).toContain(`\n${genes.join('\n')}\n`)
       expect(result.html).toContain(`href="/help/examples/${name}.csv" download="${name}.csv"`)
     }
-    expect(source).toContain('contexttss-crispr-v2 · 0.9.0')
+    expect(source).toContain('CATIG v2 · 0.9.0')
     expect(source).toContain('CANONICAL_TRANSCRIPT_FALLBACK')
     expect(source).toContain('NO_ACTIVE_TSS')
     expect(source).not.toContain('access_token=')
@@ -105,6 +117,8 @@ describe('public Markdown documents', () => {
     const result = renderInformationMarkdown('# Title\n\nIntro\n\n## Body\n\n<script>alert(1)</script>\n\n[bad](javascript:alert(1))')
     expect(result.html).not.toContain('<script>')
     expect(result.html).not.toContain('href="javascript:')
+    expect(result.sections[0]!.html).not.toContain('<script>')
+    expect(result.sections[0]!.html).not.toContain('href="javascript:')
   })
 
   it('protects external links and leaves email and internal links usable', () => {

@@ -46,6 +46,7 @@ include = ["app*"]
 [tool.setuptools.package-data]
 "app.design.native" = ["*.hpp"]
 "app.tasks" = ["result_readme.md"]
+"app.notifications" = ["*.html"]
 
 [tool.pytest.ini_options]
 addopts = "-q"

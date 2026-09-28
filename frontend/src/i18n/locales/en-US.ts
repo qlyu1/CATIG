@@ -2,6 +2,12 @@ import publicPages from './public-en-US'
 
 export default {
   publicPages,
+  examples: {
+    title: 'Example results', public: 'Public example', view: 'View results', back: 'Back to Help',
+    genes: '{count} genes', loading: 'Loading example…', archive: 'Example results archive',
+    note: 'Real computational results for demonstration. Review the quality checks and limitations before interpretation.',
+    unavailable: 'This example is no longer public or is unavailable.', loadError: 'Examples could not be loaded. Please try again.',
+  },
   guideEvidence: {
     poolRank: 'Pool rank',
     selectionQc: 'Selection / QC',
@@ -122,7 +128,7 @@ export default {
     admin: 'Sign in',
   },
   common: {
-    productName: 'ContextTSS-CRISPR',
+    productName: 'CATIG',
     switchLanguage: 'Switch language',
     switchTheme: 'Switch theme',
     unexpectedError: 'This page cannot be displayed',
@@ -131,9 +137,11 @@ export default {
     close: 'Close',
   },
   home: {
-    eyebrow: 'ContextTSS-CRISPR',
-    title: 'sgRNA library design\nfor functional genomics',
-    description: 'CRISPR library design for human and mouse: CRISPRi/a guided by active TSSs in a cell or tissue context, and CRISPR-KO targeting coding sequences (CDS).',
+    title: 'CATIG: Context-Aware TSS Informed Guide RNA',
+    headlineContext: 'Context-Aware TSS',
+    headlineDesign: 'Informed Guide RNA',
+    description: 'Cell- and Tissue-Specific TSS Selection for {library}',
+    descriptionFocus: 'Perturb-seq sgRNA Library Design',
     supported: 'Supported scope',
     scope: {
       human: 'Human · hg38', mouse: 'Mouse · mm10',
@@ -907,6 +915,7 @@ export default {
       TASK_NOT_FOUND: 'The task was deleted, expired or its access credentials are invalid. You can remove the local record.',
       TASK_ACCESS_REQUIRED: 'This browser has no access credentials to delete the server task.',
       TASK_NOT_DELETABLE: 'The task is queued, running or sending a notification. Open it to cancel computation, or try again shortly.',
+      EXAMPLE_PROTECTED: 'This task is a public example. An administrator must unpublish it before deletion.',
       LOCAL_TASK_REMOVE_FAILED: 'The local record could not be removed. Check browser storage permissions and try again.',
     },
     eyebrow: 'Local task history',
@@ -963,14 +972,8 @@ export default {
       keep: 'Keep task',
     },
     login: {
-      eyebrow: 'Administration',
-      contextTitle: 'ContextTSS-CRISPR administration',
-      contextDescription: 'Tasks, resources, and Worker settings',
-      scope: {
-        tasks: 'Task monitoring and diagnostics',
-        resources: 'Reference and algorithm status',
-        settings: 'Worker runtime settings',
-      },
+      contextTitle: 'CATIG administration',
+      accessNote: 'Authorized administrators only',
       title: 'Sign in',
       username: 'Username',
       usernamePlaceholder: 'Enter administrator username',
@@ -981,7 +984,6 @@ export default {
       failedDescription: 'Check the username and password.',
     },
     dashboard: {
-      eyebrow: 'Operations overview',
       title: 'Runtime overview',
       description: 'Inspect the current queue, recent failures, task distribution, and critical dependency health.',
       active: 'Active tasks',
@@ -1005,7 +1007,6 @@ export default {
       diskFree: 'Runtime disk available',
     },
     tasks: {
-      eyebrow: 'Task operations',
       title: 'Task management',
       description: 'Locate computations by state, project name, or task ID, inspect diagnostics, and retry or cancel eligible work.',
       searchLabel: 'Search tasks',
@@ -1013,6 +1014,17 @@ export default {
       statusFilter: 'Filter by status',
       allStatuses: 'All statuses',
       empty: 'No tasks match the current filters.',
+      example: 'Example', exampleFilter: 'Filter by task type', more: 'More actions',
+      exampleFilters: { all: 'All tasks', example: 'Example tasks', normal: 'Regular tasks' },
+      publishExample: 'Set as example', unpublishExample: 'Remove example', cancelAction: 'Cancel',
+      publishPrompt: 'The project name, genes, design configuration and results will be public and downloadable. This task will be retained. Confirm that its content is suitable for publication. Notification email and access credentials remain private.',
+      unpublishPrompt: 'Public access will be revoked. Normal retention rules will apply; an expired task may be deleted during the next scheduled cleanup.',
+      exampleSaved: 'Example settings updated.',
+      exampleNotReady: 'Only completed tasks with intact results and a quality report can be published as examples.',
+      paginationSummary: '{start}–{end} of {total} tasks',
+      totalCount: '{total} tasks',
+      perPage: '{count} / page',
+      goToPage: 'Go to',
       project: 'Project / task ID',
       status: 'Status',
       scope: 'Experiment scope',
@@ -1031,7 +1043,6 @@ export default {
       retriedMessage: 'The task was re-queued.',
     },
     taskDetail: {
-      eyebrow: 'Task inspection',
       title: 'Task details',
       back: 'Back to tasks',
       attempt: 'Execution attempt {count}',
@@ -1041,6 +1052,11 @@ export default {
       created: 'Created',
       diagnostic: 'Task diagnostic',
       noErrorMessage: 'The task has an error identifier without an additional diagnostic message.',
+      errorLog: 'Error log',
+      copyLog: 'Copy log',
+      logUnavailable: 'The diagnostic log was not generated or is unavailable. Check the Worker logs.',
+      logTruncated: 'This log is truncated; the beginning and end are retained.',
+      copyLogFailed: 'Copy failed. Select the log text and copy it manually.',
       artifacts: 'Task artifacts',
       artifactsHelp: 'Preview small browser-compatible text files or download complete artifacts.',
       noArtifacts: 'This task has not published any artifacts.',
@@ -1049,7 +1065,6 @@ export default {
       specification: 'View immutable task specification',
     },
     settings: {
-      eyebrow: 'Worker runtime',
       title: 'Runtime settings',
       description: 'Configure compute resources, task timeouts, and daily cleanup.',
       restartTitle: 'Applying settings',
@@ -1083,7 +1098,6 @@ export default {
       },
     },
     system: {
-      eyebrow: 'Scientific runtime',
       title: 'Resources & algorithms',
       description: 'Verify the current reference release, resource health, and enabled algorithm profiles.',
       resources: 'Reference resources',
@@ -1100,7 +1114,6 @@ export default {
       defaultProfile: 'Default profile',
     },
     audit: {
-      eyebrow: 'Accountability',
       title: 'Audit log',
       description: 'Review server-side records for sign-ins, task operations, and runtime-setting changes.',
       empty: 'There are no audit records yet.',
@@ -1114,7 +1127,6 @@ export default {
       viewDetails: 'Expand',
     },
     administrators: {
-      eyebrow: 'Access control',
       title: 'Administrators',
       description: 'Review accounts with administration-console access and their current status.',
       empty: 'No administrator account has been created.',

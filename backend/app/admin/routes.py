@@ -5,6 +5,7 @@ from datetime import UTC, datetime
 from typing import Annotated, Literal, cast
 
 from fastapi import APIRouter, Cookie, Depends, Header, Query, Request, Response, status
+from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse
 
 from app.admin.management import (
@@ -29,6 +30,7 @@ from app.admin.schemas import (
     AdminTaskSummary,
     AuditLogItem,
     AuditLogListResponse,
+    ExampleUpdateRequest,
     RuntimeSetting,
     RuntimeSettingsResponse,
     RuntimeSettingsUpdateRequest,
@@ -45,9 +47,11 @@ from app.db import Database, DesignTaskRecord, TaskArtifactRecord
 from app.design.models import CrisprMode, Species
 from app.design.profile import PROFILE_ID, PROFILE_VERSION
 from app.design.registry import available_design_modes
+from app.examples.service import set_example
 from app.resources import ReferenceRegistry
 from app.settings import Settings
 from app.tasks.artifacts import ArtifactError, resolve_artifact_path
+from app.tasks.diagnostics import read_admin_diagnostic
 from app.tasks.models import TaskStatus
 
 SESSION_COOKIE_NAME = "vivo_sgrna_admin_session"
@@ -176,6 +180,7 @@ async def read_admin_tasks(
     page_size: Annotated[int, Query(ge=1, le=100)] = 25,
     task_status: Annotated[TaskStatus | None, Query(alias="status")] = None,
     query: Annotated[str, Query(max_length=120)] = "",
+    is_example: bool | None = None,
 ) -> AdminTaskListResponse:
     async with _database(request).sessions() as session:
         tasks, total = await list_admin_tasks(
@@ -184,6 +189,7 @@ async def read_admin_tasks(
             page_size=page_size,
             status=task_status.value if task_status else None,
             query=query,
+            is_example=is_example,
         )
     return AdminTaskListResponse(
         items=[_admin_task_summary(task) for task in tasks],
@@ -194,15 +200,35 @@ async def read_admin_tasks(
 
 
 @router.get("/tasks/{task_id}", response_model=AdminTaskDetailResponse)
-async def read_admin_task(task_id: str, request: Request, _: AdminRead) -> AdminTaskDetailResponse:
+async def read_admin_task(task_id: str, request: Request, response: Response, _: AdminRead) -> AdminTaskDetailResponse:
+    response.headers["Cache-Control"] = "no-store"
     async with _database(request).sessions() as session:
         task, artifacts = await get_admin_task(session, task_id=task_id)
+    log, truncated = None, False
+    if task.diagnostic_id:
+        log, truncated = await run_in_threadpool(
+            read_admin_diagnostic, _settings(request).runtime_dir, task.public_id, task.diagnostic_id,
+        )
     return AdminTaskDetailResponse(
         task=_admin_task_summary(task),
         specification=task.specification,
         artifacts=[_artifact_summary(item) for item in artifacts],
         error_message=task.error_message,
+        diagnostic_log=log,
+        diagnostic_log_truncated=truncated,
     )
+
+
+@router.patch("/tasks/{task_id}/example", response_model=AdminTaskSummary)
+async def update_task_example(
+    task_id: str, body: ExampleUpdateRequest, request: Request, principal: AdminWrite,
+) -> AdminTaskSummary:
+    async with _database(request).sessions() as session:
+        task = await set_example(
+            session, _settings(request), task_id=task_id, enabled=body.is_example,
+            principal=principal, request_id=getattr(request.state, "request_id", None),
+        )
+    return _admin_task_summary(task)
 
 
 @router.post("/tasks/{task_id}/cancel", response_model=AdminTaskSummary, status_code=status.HTTP_202_ACCEPTED)
@@ -355,6 +381,7 @@ def _admin_task_summary(task: DesignTaskRecord) -> AdminTaskSummary:
     project = specification["project"]
     return AdminTaskSummary(
         id=task.public_id,
+        is_example=task.is_example,
         status=TaskStatus(task.status),
         stage=task.stage,
         progress=task.progress,

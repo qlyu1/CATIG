@@ -1,20 +1,20 @@
-# Using ContextTSS-CRISPR
+# Using CATIG
 
-Run three small gene lists to learn configuration checks, guide selection and result exports.
+Follow the design workflow and key settings, from gene input to result export.
 
 ## Inputs and examples
 
 Enter one **gene name, alias or ID** per line. Supported identifiers include Ensembl gene, UniProt, RefSeq, NCBI Gene, human HGNC / UCSC and mouse MGI IDs. Matches depend on the local mappings and annotation for the selected species. PubMed IDs are not gene identifiers.
 
-**CSV, TSV and TXT** files are accepted, up to **2 MiB** per file. The **first column** is read; an initial cell named `gene`, `geneName` or `gene_name` is treated as a header. There is no fixed gene-count limit, but uploaded files remain subject to the size limit.
+Upload **CSV, TSV or TXT** files, up to **2 MB** per file, with no fixed gene-count limit. The **first column** is read; an initial cell named `gene`, `geneName` or `gene_name` is treated as a header.
 
-**Load example genes** in step two adds a species-specific list without changing experiment or strategy settings. Human and mouse examples on this page can be downloaded as single-column CSV files or copied without a header for pasting into the gene input.
+Choose **Load example genes** in step two, or download or copy a gene list from this page.
 
 ## Worked examples
 
-The lists at the top demonstrate identifier recognition without configuring an experiment. These three examples include complete settings. Upload a CSV or paste the genes from its code block.
+These three examples provide gene lists, settings and results for comparison.
 
-> **Shared settings**: SpCas9 / NGG; a target of **6 guides per gene**; no notification email.
+> **Shared settings**: SpCas9 / NGG; a target of **6 guides per gene**.
 
 ### Example 1: human CRISPRi, FANTOM evidence and annotation fallback
 
@@ -89,7 +89,7 @@ EGFR
 
 *Figure 3 · Coverage of 100% means every executed gene has at least one selected guide, not that every gene meets its quota.*
 
-All three examples completed on this site on 2026-09-20, using algorithm `contexttss-crispr-v2 · 0.9.0` and reference release `contexttss-crispr-reference-2026.09-tss4`. These demonstrate the computational workflow, not experimentally validated libraries. Interpret each result using that task's saved parameters and versions.
+All three examples completed on this site on 2026-09-20, using algorithm `CATIG v2 · 0.9.0` and reference release `CATIG Reference · 2026.09-tss4`. These demonstrate the computational workflow, not experimentally validated libraries. Interpret each result using that task's saved parameters and versions.
 
 ## Submit a task
 

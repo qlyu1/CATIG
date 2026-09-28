@@ -85,11 +85,12 @@ async function copyGenes(species: Species) {
 </template>
 
 <style scoped>
-.template-downloads { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem 1rem; margin-bottom: 2rem; padding: 0.85rem 1rem; border-radius: var(--radius-card); background: var(--surface-canvas); font-size: 0.78rem; }
-.template-title { flex: 1 1 100%; color: var(--text-muted); }
+.template-downloads { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem 1rem; margin-bottom: 1.5rem; padding-bottom: 1.25rem; border-bottom: 1px solid var(--border-subtle); font-size: 0.8125rem; }
+.template-title { flex: 1 1 auto; color: var(--text-muted); font-weight: 500; }
 .template-item { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem; min-width: 0; }
 .template-item a { display: inline-flex; align-items: center; gap: 0.5rem; padding: 0.45rem 0.7rem; border: 1px solid var(--border-subtle); border-radius: var(--radius-control); background: var(--surface-raised); color: var(--accent); text-decoration: none; }
 .template-item a:hover { border-color: var(--accent); }
 .template-manual { flex: 1 1 100%; min-width: 0; }
 .template-manual p { margin: 0 0 0.65rem; color: var(--text-muted); line-height: 1.7; }
+@media (max-width: 540px) { .template-title { flex-basis: 100%; } }
 </style>

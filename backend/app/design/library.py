@@ -10,7 +10,7 @@ from app.design.components import SelectionPolicy
 from app.design.offtarget import FinalSelection, GuideSpecificity
 
 Assessment = Callable[[tuple[GuideCandidate, ...], int], dict[str, GuideSpecificity]]
-# Bound hit parsing/memory independently from the 40-candidate per-gene pool.
+# Bound per-search query/index size; scoring streams all returned hits.
 ASSESSMENT_BATCH_SIZE = 4096
 
 

@@ -1,4 +1,4 @@
-# ContextTSS-CRISPR v2 前端架构
+# CATIG v2 前端架构
 
 > 状态：Maintained（R1 范围已实现）  
 > 技术栈：Vue 3、TypeScript、Vite、Vue Router、Pinia、VueUse、Vue I18n、Naive UI  
@@ -295,7 +295,7 @@ gene symbol、transcript ID、accession、文件格式和 API enum 保持原始�
 
 ## 12. 公开说明页面
 
-Methods、Help、License、Privacy、Contact 的中英文正文分别维护在 `docs/site/zh-CN/` 与 `docs/site/en-US/`，由 `InformationView.vue` 共用阅读布局。Markdown 首行一级标题作为页面标题，随后首段作为简介，二级标题自动生成页内目录；正文使用标准 Markdown 链接。长篇内容仅在这些文件维护，导航与按钮等短文案保留在 i18n。
+Methods、Help、License、Privacy、Contact 的中英文正文分别维护在 `docs/site/zh-CN/` 与 `docs/site/en-US/`。前四类页面由 `InformationView.vue` 共用阅读布局；Contact 使用独立的 `ContactView.vue`，将实验室联系方式与支持说明分区展示，不显示文档目录。Markdown 首行一级标题作为页面标题，随后首段作为简介；阅读页根据二级标题生成目录，联系页根据二级标题划分内容区。正文使用标准 Markdown 链接，导航与按钮等短文案保留在 i18n。
 
 Privacy 使用 `privacy.md`，入口位于页脚及任务通知邮箱旁，正文围绕数据用途与访问、保存与清理、第三方服务与浏览器存储、自助删除四部分维护。当前内容依据项目配置及 Worker 自动清理行为填写。部署时核对保留期限、日志轮转和邮件服务商，并确认托管单位及服务器地区；中英文同步更新，正文不写入密码、账号或访问凭据。
 
@@ -304,6 +304,8 @@ Privacy 使用 `privacy.md`，入口位于页脚及任务通知邮箱旁，正�
 后台运行设置使用时间选择器配置每日清理时间，显示为 `HH:mm`，统一采用北京时间（UTC+8），默认 `02:00`；接口以当天分钟数保存。清理时间在保存后 1 分钟内生效，并发数、线程数与超时时间仍需重启 Worker。
 
 Methods 的当前版本信息通过 capabilities 接口加载，Help 的基因模板复用现有物种示例；两者由组件提供。Markdown 禁用原始 HTML，仅加载随应用打包的文档。前端镜像构建复制 `docs/site`，正文修改后重新构建前端即可发布。
+
+算法与参考资源的产品名称由 `utils/versionLabels.ts` 统一展示为 `CATIG v2` 和 `CATIG Reference`，版本号保持服务端原值。API、任务快照及导出文件保留原始标识，用于精确校验和结果溯源；未知配置标识按原值显示。
 
 ## 13. 性能
 

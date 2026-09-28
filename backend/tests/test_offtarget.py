@@ -1,6 +1,8 @@
 from __future__ import annotations
 
+import math
 import pickle
+import random
 import subprocess
 from dataclasses import replace
 from pathlib import Path
@@ -17,6 +19,7 @@ from app.design.models import ResolvedTarget, Species
 from app.design.offtarget import (
     CrispritzResources,
     GuideSpecificity,
+    OffTargetSite,
     cfd_site_score,
     finalize_selection,
     run_crispritz,
@@ -150,6 +153,77 @@ def test_specificity_is_independent_of_parallel_hit_order() -> None:
     backward = _summarize_specificity("A" * 20, list(reversed(sites)), mismatches=3)
     assert forward == backward
     assert forward.cfd_risk_sum == 50000.0005
+
+
+@pytest.mark.parametrize("exact_count", [0, 1, 2])
+def test_streaming_specificity_matches_full_memory_reference(exact_count: int) -> None:
+    from app.design.offtarget import _SpecificityAccumulator
+
+    rng = random.Random(17)
+    sites = [OffTargetSite("chr1", i, "+", "A" * 20 + "AGG", 0, 1, 100) for i in range(exact_count)]
+    for i in range(5000):
+        sites.append(OffTargetSite(
+            f"chr{i % 4}", i, "+" if i % 2 else "-", "C" + "A" * 19 + "AGG", i % 3 + 1,
+            rng.choice([1.0, 0.5, 1e-8, 1e-20, 0.0]), rng.choice([100.0, 0.01, 1e-18, 0.0]),
+        ))
+    # Duplicate hits are deliberately counted, just as in the reference implementation.
+    sites.extend(sites[-10:])
+    expected = _reference_specificity("A" * 20, sites, mismatches=3)
+    for ordered in (sites, list(reversed(sites)), rng.sample(sites, len(sites))):
+        accumulator = _SpecificityAccumulator(3)
+        for site in ordered:
+            accumulator.add(site)
+            assert len(accumulator.top) <= 10
+            assert len(accumulator.cfd.partials) < 32
+            assert len(accumulator.mit.partials) < 32
+        assert accumulator.finish("A" * 20) == expected
+
+
+def test_streaming_reader_scores_last_hit_and_explicit_limits_fail_closed(tmp_path: Path) -> None:
+    resources = write_score_resources(tmp_path)
+    guide = "A" * 20
+    path = tmp_path / "large.targets.txt"
+    header = "crRNA\tDNA\tChromosome\tPosition\tDirection\tMismatches\n"
+    rows = [f"{guide}NNN\tC{'A' * 19}AGG\tchr1\t{i}\t+\t1\n" for i in range(20000)]
+    # The exact on-target record comes last, after far more than ten display records.
+    path.write_text(header + "".join(rows) + f"{guide}NNN\t{guide}AGG\tchr2\t1\t+\t0\n")
+    summary = score_crispritz_targets(path, resources, (guide,))[guide]
+    sites = [OffTargetSite("chr1", i, "+", "C" + "A" * 19 + "AGG", 1, 0.5, 100) for i in range(20000)]
+    sites.append(OffTargetSite("chr2", 1, "+", guide + "AGG", 0, 1, 100))
+    assert summary == _reference_specificity(guide, sites, mismatches=3)
+    assert len(summary.top_off_targets) == 10 and summary.site_count == 20000
+    with pytest.raises(RuntimeError, match="row limit"):
+        score_crispritz_targets(path, resources, (guide,), maximum_rows=100)
+    with pytest.raises(RuntimeError, match="size limit"):
+        score_crispritz_targets(path, resources, (guide,), maximum_file_bytes=100)
+    with path.open("a") as stream:
+        stream.write(f"{guide}NNN\t{guide}AGG\tchr2\n")
+    with pytest.raises(RuntimeError, match="incomplete or malformed row"):
+        score_crispritz_targets(path, resources, (guide,))
+
+
+def _reference_specificity(sequence: str, sites: list[OffTargetSite], *, mismatches: int) -> GuideSpecificity:
+    """Frozen pre-streaming formula: independent full-memory differential oracle."""
+    exact = sum(site.mismatches == 0 for site in sites)
+    cfd_intended = max((s.cfd_site_score for s in sites if s.mismatches == 0), default=0.0)
+    mit_intended = max((s.mit_site_score for s in sites if s.mismatches == 0), default=0.0)
+    cfd_risk = max(0.0, math.fsum(s.cfd_site_score for s in sites) - cfd_intended)
+    mit_risk = max(0.0, (math.fsum(s.mit_site_score for s in sites) - mit_intended) / 100.0)
+    cfd = 100.0 / (1.0 + cfd_risk)
+    mit = 100.0 / (1.0 + mit_risk)
+    off_targets = sorted((s for s in sites if s.mismatches > 0), key=lambda s: (
+        -s.cfd_site_score, s.contig, s.position_0based, s.direction, s.target_sequence, s.mismatches,
+    ))
+    return GuideSpecificity(
+        sequence=sequence, site_count=max(0, len(sites) - bool(exact)), exact_site_count=exact,
+        exact_additional_loci=max(0, exact - 1),
+        mismatch_site_counts=tuple(sum(s.mismatches == n for s in sites) for n in range(mismatches + 1)),
+        cfd_risk_sum=cfd_risk, cfd_specificity_score=cfd,
+        maximum_off_target_cfd=off_targets[0].cfd_site_score if off_targets else 0.0,
+        top_off_targets=tuple(off_targets[:10]), passed=exact == 1 and cfd >= 50 and mit >= 50,
+        mit_risk_sum=mit_risk, mit_specificity_score=mit,
+        maximum_off_target_mit=max((s.mit_site_score for s in off_targets), default=0.0),
+    )
 
 
 @pytest.mark.parametrize(

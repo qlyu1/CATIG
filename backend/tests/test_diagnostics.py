@@ -4,7 +4,13 @@ from pathlib import Path
 
 import pytest
 
-from app.tasks.diagnostics import MAX_DIAGNOSTIC_BYTES, diagnostic_path, read_diagnostic, write_failure_diagnostic
+from app.tasks.diagnostics import (
+    MAX_DIAGNOSTIC_BYTES,
+    diagnostic_path,
+    read_admin_diagnostic,
+    read_diagnostic,
+    write_failure_diagnostic,
+)
 
 
 def test_failure_diagnostic_is_bounded_and_redacts_host_details(tmp_path: Path) -> None:
@@ -79,3 +85,43 @@ def test_missing_diagnostic_is_reported_without_error(tmp_path: Path) -> None:
 
     assert log is None
     assert truncated is False
+
+
+def test_admin_reads_private_traceback_but_secrets_stay_redacted(tmp_path: Path) -> None:
+    task_id, diag_id = "tsk_0123456789abcdef", "diag_admin_test"
+    path = diagnostic_path(tmp_path, task_id, diag_id)
+    path.parent.mkdir(parents=True)
+    path.write_text("public summary")
+    private = path.with_suffix(".private.log")
+    private.write_text('Traceback:\nFile "/srv/private/pipeline.py", line 10\npassword=secret-value\n'
+                       'RuntimeError: CRISPRitz target file exceeds the configured row limit\n')
+    log, truncated = read_admin_diagnostic(tmp_path, task_id, diag_id)
+    assert log and "Traceback" in log and "configured row limit" in log
+    assert "secret-value" not in log and "/srv/private" not in log
+    assert truncated is False
+    assert "Traceback" not in (read_diagnostic(tmp_path, task_id, diag_id)[0] or "")
+
+
+def test_admin_diagnostic_legacy_tail_and_unavailable_files(tmp_path: Path) -> None:
+    task_id, diag_id = "tsk_0123456789abcdef", "diag_admin_test"
+    assert read_admin_diagnostic(tmp_path, task_id, diag_id) == (None, False)
+    path = diagnostic_path(tmp_path, task_id, diag_id)
+    path.parent.mkdir(parents=True)
+    path.write_text("Traceback: start\n" + "details\n" * 20000 + "RuntimeError: root cause\n")
+    log, truncated = read_admin_diagnostic(tmp_path, task_id, diag_id)
+    assert truncated and log and len(log.encode()) <= MAX_DIAGNOSTIC_BYTES
+    assert "Traceback: start" in log and "RuntimeError: root cause" in log
+    private = path.with_suffix(".private.log")
+    private.symlink_to(path)
+    assert read_admin_diagnostic(tmp_path, task_id, diag_id) == (None, False)
+    assert read_admin_diagnostic(tmp_path, task_id, "../escape") == (None, False)
+
+
+def test_admin_legacy_tail_never_exposes_a_partial_secret_line(tmp_path: Path) -> None:
+    task_id, diag_id = "tsk_0123456789abcdef", "diag_admin_test"
+    path = diagnostic_path(tmp_path, task_id, diag_id)
+    path.parent.mkdir(parents=True)
+    path.write_text("Traceback: start\npassword=" + "sensitive-value" * 5000 + "\nRuntimeError: final cause\n")
+    log, truncated = read_admin_diagnostic(tmp_path, task_id, diag_id)
+    assert truncated and log and "RuntimeError: final cause" in log
+    assert "sensitive-value" not in log

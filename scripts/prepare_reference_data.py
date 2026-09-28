@@ -29,19 +29,19 @@ from urllib.parse import unquote
 import numpy as np
 
 if __package__:
-    from .reference_identifiers import build_identifiers
+    from .reference_identifiers import SOURCES as IDENTIFIER_SOURCES, build_identifiers
     from .reference_gene_identity import build_fantom_identity
     from .reference_tss import build_catalog, load_sources
     from .verify_reference_data import verify_manifest
 else:
-    from reference_identifiers import build_identifiers
+    from reference_identifiers import SOURCES as IDENTIFIER_SOURCES, build_identifiers
     from reference_gene_identity import build_fantom_identity
     from reference_tss import build_catalog, load_sources
     from verify_reference_data import verify_manifest
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_OUTPUT = PROJECT_ROOT / "reference-data"
-DEFAULT_SCHEMA = DEFAULT_OUTPUT / "manifests" / "resource-manifest.schema.json"
+DEFAULT_SCHEMA = PROJECT_ROOT / "scripts" / "data" / "resource-manifest.schema.json"
 CHUNK_SIZE = 16 * 1024 * 1024
 RELEASE_PATTERN = re.compile(r"^[a-z0-9][a-z0-9._-]+$")
 CRISPRITZ_LAUNCHER = """#!/bin/sh
@@ -1096,7 +1096,7 @@ def ensure_crispritz_launcher(destination: Path, binary: Path) -> None:
 def copy_crispritz(source: Path, output_root: Path) -> list[str]:
     destination = output_root / "offtarget" / "crispritz" / "2.6.6"
     destination.mkdir(parents=True, exist_ok=True)
-    required_dirs = ("tool", "genomes", "pam")
+    required_dirs = ("tool",)
     for name in required_dirs:
         source_dir = required_directory(
             source / name, f"CRISPRitz source {name}/", require_file=True
@@ -1109,14 +1109,22 @@ def copy_crispritz(source: Path, output_root: Path) -> list[str]:
         )
 
     pam = destination / "pam" / "ngg.txt"
-    if not pam.is_file():
-        candidates = sorted(destination.joinpath("pam").glob("*ngg*.txt"))
-        if len(candidates) != 1:
-            raise FileNotFoundError(
-                f"CRISPRitz source must provide one NGG PAM file under {destination / 'pam'}"
-            )
-        candidates[0].replace(pam)
+    pam.parent.mkdir(parents=True, exist_ok=True)
+    # The 20 nt spacer plus NGG definition is part of this application's profile.
+    pam.write_text("NNNNNNNNNNNNNNNNNNNNNGG 3\n", encoding="ascii")
     binary = destination / "tool" / "sourceCode" / "searchBruteForce"
+    source_code = destination / "tool" / "sourceCode" / "CRISPRofiler"
+    if source_code.is_dir():
+        from app.design.native.build import SOURCES, compiler, patched_main, patched_search
+
+        # Check compatibility with the runtime accelerator without modifying upstream code.
+        patched_main((source_code / "main.cpp").read_text())
+        patched_search((source_code / "guide_searching.cpp").read_text())
+        subprocess.run(
+            [compiler(), "-std=c++11", "-O3", "-fopenmp",
+             *(str(source_code / name) for name in SOURCES if name.endswith('.cpp')),
+             "-o", str(binary)], check=True, timeout=180,
+        )
     mismatch = (
         destination
         / "tool"
@@ -1139,14 +1147,15 @@ def copy_crispritz(source: Path, output_root: Path) -> list[str]:
         (pam_scores, "CRISPRitz PAM score"),
     ):
         required_file(path, description)
-    ensure_crispritz_launcher(destination, binary)
+    # Newly compiled binaries are native to the preparation host. Runtime workers
+    # use their own source-keyed accelerator, compiled by dev.sh or Docker.
+    if not source_code.is_dir():
+        ensure_crispritz_launcher(destination, binary)
     binary.chmod(binary.stat().st_mode | 0o111)
     for assembly in ("hg38", "mm10"):
-        required_directory(
-            destination / "genomes" / assembly,
-            f"CRISPRitz {assembly} genome directory",
-            require_file=True,
-        )
+        species = 'human' if assembly == 'hg38' else 'mouse'
+        split_search_genome(output_root / f'genomes/{species}/{assembly}/genome.fa',
+                            destination / 'genomes' / assembly)
     return [
         "offtarget/crispritz/2.6.6/tool/sourceCode/searchBruteForce",
         "offtarget/crispritz/2.6.6/tool/sourceCode/Python_Scripts/Scores/mismatch_score.pkl",
@@ -1156,6 +1165,34 @@ def copy_crispritz(source: Path, output_root: Path) -> list[str]:
         "offtarget/crispritz/2.6.6/genomes/mm10",
         "offtarget/crispritz/2.6.6/tool",
     ]
+
+
+def split_search_genome(fasta: Path, destination: Path) -> None:
+    """Stream every reference contig, including alternate/unplaced and mitochondrial loci."""
+    destination.mkdir(parents=True, exist_ok=True)
+    names: set[str] = set()
+    output = None
+    try:
+        with fasta.open('rb') as stream:
+            for line in stream:
+                if line.startswith(b'>'):
+                    name = line[1:].split()[0].decode('ascii')
+                    if not re.fullmatch(r'[A-Za-z0-9_][A-Za-z0-9_.-]*', name) or name in names:
+                        raise ValueError(f'Unsafe or duplicate FASTA contig: {name}')
+                    names.add(name)
+                    if output:
+                        output.close()
+                    output = (destination / f'{name}.fa').open('wb')
+                    output.write(f'>{name}\n'.encode('ascii'))
+                elif output:
+                    output.write(line)
+                elif line.strip():
+                    raise ValueError('FASTA sequence before header')
+    finally:
+        if output:
+            output.close()
+    if not names:
+        raise ValueError('Search genome contains no contigs')
 
 
 def resource_entry(root: Path, relative: str, role: str) -> dict[str, Any]:
@@ -1328,15 +1365,24 @@ def locate_crispritz(raw_dir: Path, explicit: Path | None) -> Path:
 def validate_crispritz_source(source: Path) -> None:
     """Validate the CRISPRitz layout before copying any large resources."""
 
-    for name in ("tool", "genomes", "pam"):
+    for name in ("tool",):
         required_directory(
             source / name, f"CRISPRitz source {name}/", require_file=True
         )
-    binary = required_file(
-        source / "tool" / "sourceCode" / "searchBruteForce",
-        "CRISPRitz search binary",
-    )
-    if _is_macho_binary(binary):
+    binary = source / "tool" / "sourceCode" / "searchBruteForce"
+    source_code = source / "tool" / "sourceCode" / "CRISPRofiler"
+    if source_code.is_dir():
+        from app.design.native.build import SOURCES, compiler, patched_main, patched_search
+
+        for name in SOURCES:
+            required_file(source_code / name, f'CRISPRitz source {name}')
+        required_file(source / 'tool/LICENSE', 'CRISPRitz license')
+        compiler()
+        patched_main((source_code / 'main.cpp').read_text())
+        patched_search((source_code / 'guide_searching.cpp').read_text())
+    else:
+        required_file(binary, 'CRISPRitz search binary')
+    if not source_code.is_dir() and _is_macho_binary(binary):
         linux_candidates = (
             source / "tool" / "searchBruteForce.linux",
             source / "tool" / "sourceCode" / "searchBruteForce.linux",
@@ -1349,17 +1395,6 @@ def validate_crispritz_source(source: Path) -> None:
     scores = source / "tool" / "sourceCode" / "Python_Scripts" / "Scores"
     required_file(scores / "mismatch_score.pkl", "CRISPRitz mismatch score")
     required_file(scores / "PAM_scores.pkl", "CRISPRitz PAM score")
-    for assembly in ("hg38", "mm10"):
-        required_directory(
-            source / "genomes" / assembly,
-            f"CRISPRitz {assembly} genome directory",
-            require_file=True,
-        )
-    pam = source / "pam" / "ngg.txt"
-    if not pam.is_file() and len(list((source / "pam").glob("*ngg*.txt"))) != 1:
-        raise FileNotFoundError(
-            f"CRISPRitz source must provide one NGG PAM file under {source / 'pam'}"
-        )
 
 
 def remove_existing_output(path: Path) -> None:
@@ -1555,7 +1590,7 @@ def build(args: argparse.Namespace) -> Path:
         raise FileExistsError(
             f"output directory already exists; pass --replace to rebuild it: {output}"
         )
-    release_id = args.release_id or "contexttss-crispr-reference-local"
+    release_id = args.release_id or "catig-reference-local"
     if not RELEASE_PATTERN.fullmatch(release_id):
         raise ValueError(f"invalid release id: {release_id}")
 
@@ -1590,6 +1625,8 @@ def build(args: argparse.Namespace) -> Path:
     }
     crispritz_source = locate_crispritz(raw_dir, args.crispritz_dir)
     validate_crispritz_source(crispritz_source)
+    if args.tss_sources is None and (raw_dir / 'sources.json').is_file():
+        args.tss_sources = raw_dir / 'sources.json'
     tss_input = load_sources(args.tss_sources) if args.tss_sources else None
 
     output.parent.mkdir(parents=True, exist_ok=True)
@@ -1687,6 +1724,11 @@ def build(args: argparse.Namespace) -> Path:
         if (raw_dir / 'identifiers').is_dir():
             update_identifiers(argparse.Namespace(raw_dir=raw_dir, output_dir=temporary, release_id=release_id))
 
+        manifest = json.loads((temporary / 'manifests/resources.json').read_text())
+        validation = verify_manifest(manifest, temporary, require_complete=True,
+                                     require_ready=getattr(args, 'require_ready', False))
+        if not validation['valid']:
+            raise ValueError(f'reference validation failed: {validation["issues"]}')
         install_output(temporary, output, replace=args.replace)
         print(f"reference-data written: {output}")
         return output
@@ -1703,7 +1745,7 @@ def build_parser() -> argparse.ArgumentParser:
         help="Offline source root; no files are downloaded",
     )
     parser.add_argument("--output-dir", type=Path, default=DEFAULT_OUTPUT)
-    parser.add_argument("--release-id", default="contexttss-crispr-reference-local")
+    parser.add_argument("--release-id", default="catig-reference-local")
     parser.add_argument("--schema", type=Path, default=DEFAULT_SCHEMA)
     parser.add_argument("--human-fantom-dir", type=Path)
     parser.add_argument("--mouse-fantom-dir", type=Path)
@@ -1718,7 +1760,21 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def main(argv: Iterable[str] | None = None) -> int:
-    args = build_parser().parse_args(argv)
+    command = build_parser()
+    args = command.parse_args(argv)
+    # Public full builds always include the resources needed by the current app.
+    # Low-level build() also supports small, isolated import fixtures in tests.
+    if not args.tss_only and not args.identifiers_only:
+        if args.raw_dir is None:
+            raise ValueError('Full reference preparation requires --raw-dir')
+        if args.tss_sources is None:
+            args.tss_sources = args.raw_dir / 'sources.json'
+        load_sources(args.tss_sources)
+        for relative, _ in IDENTIFIER_SOURCES.values():
+            required_file(args.raw_dir / 'identifiers' / relative, 'HGNC/MGI input')
+        source = locate_crispritz(args.raw_dir, args.crispritz_dir)
+        required_directory(source / 'tool/sourceCode/CRISPRofiler', 'CRISPRitz C++ sources', require_file=True)
+        args.require_ready = True
     build(args)
     return 0
 

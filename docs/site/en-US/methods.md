@@ -4,7 +4,7 @@ Understand the evidence, candidate generation and library selection behind a des
 
 ## Supported scope
 
-ContextTSS-CRISPR designs CRISPR libraries for **human hg38** and **mouse mm10**. The current nuclease is **SpCas9** with an **NGG** PAM.
+CATIG designs CRISPR libraries for **human hg38** and **mouse mm10**. The current nuclease is **SpCas9** with an **NGG** PAM.
 
 - **CRISPRi/a**: design using active TSSs in a cell or tissue context.
 - **CRISPR-KO**: design using coding sequences (CDS).

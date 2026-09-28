@@ -5,10 +5,11 @@ import { useRouter } from 'vue-router'
 
 import ResourceVersions from '@/components/information/ResourceVersions.vue'
 import GeneExamples from '@/components/information/GeneExamples.vue'
+import ExampleProjects from '@/components/information/ExampleProjects.vue'
 import { renderInformationMarkdown } from '@/utils/informationMarkdown'
 
 type InformationPage = 'methods' | 'help' | 'license' | 'privacy' | 'contact'
-const props = defineProps<{ page: InformationPage }>()
+const props = defineProps<{ page: Exclude<InformationPage, 'contact'> }>()
 const { t, locale } = useI18n()
 const router = useRouter()
 const documents = import.meta.glob<string>('../../../../docs/site/*/*.md', {
@@ -62,45 +63,48 @@ function followDocumentLink(event: MouseEvent) {
         </nav>
       </aside>
 
-      <article class="information-article">
-        <GeneExamples v-if="page === 'help'" />
+      <div class="information-content">
+        <ExampleProjects v-if="page === 'help'" />
+        <article class="information-article">
+          <GeneExamples v-if="page === 'help'" />
 
-        <!-- Bundled Markdown only; raw HTML and unsafe links are disabled. -->
-        <!-- eslint-disable vue/no-v-html -->
-        <div
-          class="information-prose"
-          @click="followDocumentLink"
-          v-html="content.html"
-        />
-        <!-- eslint-enable vue/no-v-html -->
+          <!-- Bundled Markdown only; raw HTML and unsafe links are disabled. -->
+          <!-- eslint-disable vue/no-v-html -->
+          <div
+            class="information-prose"
+            @click="followDocumentLink"
+            v-html="content.html"
+          />
+          <!-- eslint-enable vue/no-v-html -->
 
-        <template v-if="page === 'methods'">
-          <ResourceVersions />
-          <p class="information-version-note">
-            {{ t('publicPages.versionNote') }}
-          </p>
-        </template>
+          <template v-if="page === 'methods'">
+            <ResourceVersions />
+            <p class="information-version-note">
+              {{ t('publicPages.versionNote') }}
+            </p>
+          </template>
 
-        <nav
-          class="information-related"
-          :aria-label="t('publicPages.related')"
-        >
-          <RouterLink
-            v-for="item in pages.filter(item => item !== page)"
-            :key="item"
-            :to="{ name: item }"
+          <nav
+            class="information-related"
+            :aria-label="t('publicPages.related')"
           >
-            {{ t(`publicPages.navigation.${item}`) }} <span aria-hidden="true">→</span>
-          </RouterLink>
-          <RouterLink
-            v-if="page === 'help' || page === 'methods'"
-            class="information-start"
-            :to="{ name: 'design' }"
-          >
-            {{ t('publicPages.start') }} <span aria-hidden="true">→</span>
-          </RouterLink>
-        </nav>
-      </article>
+            <RouterLink
+              v-for="item in pages.filter(item => item !== page)"
+              :key="item"
+              :to="{ name: item }"
+            >
+              {{ t(`publicPages.navigation.${item}`) }} <span aria-hidden="true">→</span>
+            </RouterLink>
+            <RouterLink
+              v-if="page === 'help' || page === 'methods'"
+              class="information-start"
+              :to="{ name: 'design' }"
+            >
+              {{ t('publicPages.start') }} <span aria-hidden="true">→</span>
+            </RouterLink>
+          </nav>
+        </article>
+      </div>
     </div>
   </div>
 </template>
@@ -119,6 +123,7 @@ h1 { margin: 0; font-size: clamp(1.5rem, 2.1vw, 1.9rem); line-height: 1.4; font-
 .information-sidebar a:hover { color: var(--accent); background: color-mix(in srgb, var(--accent-soft) 55%, transparent); }
 .information-sidebar a.is-current { border-inline-start-color: var(--accent); color: var(--accent); background: var(--accent-soft); font-weight: 600; }
 .information-page a:focus-visible, .information-prose :deep(a:focus-visible) { outline: 2px solid var(--accent); outline-offset: 3px; }
+.information-content { display: grid; gap: 1.25rem; min-width: 0; }
 .information-article { min-width: 0; padding: clamp(1.25rem, 3vw, 2.5rem); border: 1px solid var(--border-subtle); border-radius: var(--radius-panel); background: var(--surface-raised); }
 .information-prose { font-variant-numeric: tabular-nums; }
 .information-prose :deep(h2) { margin: 2.5rem 0 1rem; padding-top: 1.5rem; border-top: 1px solid var(--border-subtle); scroll-margin-top: 8rem; font-size: 1.08rem; font-weight: 650; line-height: 1.6; text-wrap: balance; }

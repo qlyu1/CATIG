@@ -4,7 +4,7 @@ RUN apt-get update \
     && rm -rf /var/lib/apt/lists/*
 WORKDIR /build
 COPY backend/app/design/native ./app/design/native
-COPY reference-data/offtarget/crispritz/2.6.6/tool/sourceCode/CRISPRofiler ./source
+COPY raw-data/crispritz/2.6.6/tool/sourceCode/CRISPRofiler ./source
 RUN python -m app.design.native.build --source /build/source --cache /compiled
 
 FROM python:3.12-slim
@@ -25,7 +25,7 @@ COPY backend/alembic.ini ./
 COPY backend/alembic ./alembic
 COPY --from=native-build /compiled /usr/local/lib/vivo-sgrna/native
 COPY --from=native-build /build/source /usr/local/share/vivo-sgrna/crispritz-source
-COPY reference-data/offtarget/crispritz/2.6.6/tool/LICENSE /usr/local/share/vivo-sgrna/crispritz-source/LICENSE
+COPY raw-data/crispritz/2.6.6/tool/LICENSE /usr/local/share/vivo-sgrna/crispritz-source/LICENSE
 RUN pip install --no-deps . && pip check
 
 EXPOSE 8000

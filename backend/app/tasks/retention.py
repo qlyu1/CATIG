@@ -114,6 +114,7 @@ async def _delete_record(
     )
     statement = delete(DesignTaskRecord).where(
         DesignTaskRecord.public_id == task_id,
+        DesignTaskRecord.is_example.is_(False),
         DesignTaskRecord.status.in_(DELETABLE_STATUSES),
         DesignTaskRecord.lease_owner.is_(None),
         ~sending,
@@ -150,7 +151,9 @@ async def delete_authorized_task(
     access_token: str,
 ) -> None:
     async with database.sessions() as session:
-        await get_design_task(session, task_id=task_id, access_token=access_token, include_specification=False)
+        task = await get_design_task(session, task_id=task_id, access_token=access_token, include_specification=False)
+        if task.is_example:
+            raise TaskServiceError("EXAMPLE_PROTECTED", "Unpublish the example before deleting it", status=409)
         await session.rollback()
         try:
             deleted = await _delete_record(session, settings, task_id)
@@ -174,7 +177,10 @@ async def prune_tasks(
     if retention_days < 1:
         raise ValueError("retention_days must be positive")
     cutoff_ms = time.time_ns() // 1_000_000 - retention_days * 86_400_000
-    eligible = (DesignTaskRecord.status.in_(DELETABLE_STATUSES), DesignTaskRecord.updated_at_ms < cutoff_ms)
+    eligible = (
+        DesignTaskRecord.status.in_(DELETABLE_STATUSES), DesignTaskRecord.updated_at_ms < cutoff_ms,
+        DesignTaskRecord.is_example.is_(False),
+    )
     async with database.sessions() as session:
         count = await session.scalar(select(func.count()).select_from(DesignTaskRecord).where(*eligible)) or 0
     if dry_run:

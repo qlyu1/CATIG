@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { referenceLabel } from '@/utils/versionLabels'
 import { NButton, NProgress, NTag } from 'naive-ui'
 import { computed, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -42,7 +43,6 @@ onMounted(load)
 <template>
   <section class="admin-page">
     <AdminPageHeader
-      :eyebrow="t('admin.dashboard.eyebrow')"
       :title="t('admin.dashboard.title')"
       :description="t('admin.dashboard.description')"
     >
@@ -170,7 +170,7 @@ onMounted(load)
               <div>
                 <dt>{{ t('admin.dashboard.release') }}</dt>
                 <dd class="admin-code">
-                  {{ dashboard.reference_release_id || '—' }}
+                  {{ referenceLabel(dashboard.reference_release_id) }}
                 </dd>
               </div>
               <div>
@@ -188,23 +188,23 @@ onMounted(load)
 <style scoped>
 .dashboard-metrics { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.75rem; }
 .dashboard-metrics article { display: grid; gap: 0.25rem; padding: 1rem 1.1rem; border: 1px solid var(--border-subtle); border-radius: var(--radius-card); background: var(--surface-raised); }
-.dashboard-metrics span { color: var(--text-muted); font-size: 0.7rem; }
+.dashboard-metrics span { color: var(--text-muted); font-size: 0.75rem; }
 .dashboard-metrics strong { color: var(--text-strong); font-family: var(--font-mono); font-size: 1.55rem; font-weight: 600; font-variant-numeric: tabular-nums; }
-.dashboard-metrics small { color: var(--text-soft); font-size: 0.64rem; }
+.dashboard-metrics small { color: var(--text-muted); font-size: 0.75rem; }
 .dashboard-grid { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(20rem, 0.8fr); gap: 0.75rem; }
 .admin-panel__heading a { text-decoration: none; }
 .task-distribution { display: grid; gap: 0.8rem; }
 .task-distribution__summary { display: flex; align-items: baseline; gap: 0.55rem; }
 .task-distribution__summary strong { color: var(--text-strong); font-family: var(--font-mono); font-size: 1.4rem; }
-.task-distribution__summary span { color: var(--text-soft); font-size: 0.68rem; }
+.task-distribution__summary span { color: var(--text-muted); font-size: 0.75rem; }
 .task-distribution ul { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.35rem 1rem; margin: 0.3rem 0 0; padding: 0; list-style: none; }
-.task-distribution li { display: flex; justify-content: space-between; gap: 1rem; color: var(--text-muted); font-size: 0.72rem; }
+.task-distribution li { display: flex; justify-content: space-between; gap: 1rem; color: var(--text-muted); font-size: 0.75rem; }
 .task-distribution li strong { color: var(--text-strong); font-family: var(--font-mono); }
 .health-list { margin: 0; }
 .health-list > div { display: flex; align-items: center; justify-content: space-between; gap: 1rem; min-height: 3.1rem; padding: 0.65rem 1rem; border-bottom: 1px solid var(--border-subtle); }
 .health-list > div:last-child { border-bottom: 0; }
-.health-list dt { color: var(--text-muted); font-size: 0.72rem; }
-.health-list dd { margin: 0; color: var(--text-strong); font-size: 0.74rem; text-align: right; }
+.health-list dt { color: var(--text-muted); font-size: 0.75rem; }
+.health-list dd { margin: 0; color: var(--text-strong); font-size: 0.75rem; text-align: right; }
 
 @media (max-width: 960px) {
   .dashboard-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }

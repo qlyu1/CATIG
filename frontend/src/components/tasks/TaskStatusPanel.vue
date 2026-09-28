@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { algorithmLabel, referenceLabel } from '@/utils/versionLabels'
 import { computed, onUnmounted, ref } from 'vue'
 import { NButton, NIcon, NPopconfirm, NTag, NTooltip } from 'naive-ui'
 import { Link } from '@vicons/tabler'
@@ -252,11 +253,11 @@ function formatDate(value: string): string {
         </div>
         <div>
           <dt>{{ $t('task.algorithm') }}</dt>
-          <dd><code>{{ props.task.algorithm_profile_id }} · {{ props.task.algorithm_profile_version }}</code></dd>
+          <dd><code>{{ algorithmLabel(props.task.algorithm_profile_id) }} · {{ props.task.algorithm_profile_version }}</code></dd>
         </div>
         <div>
           <dt>{{ $t('task.reference') }}</dt>
-          <dd><code>{{ props.task.reference_release_id }}</code></dd>
+          <dd><code>{{ referenceLabel(props.task.reference_release_id) }}</code></dd>
         </div>
         <div>
           <dt>{{ $t('task.created') }}</dt>

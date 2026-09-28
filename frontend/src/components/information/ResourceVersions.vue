@@ -4,6 +4,7 @@ import { onMounted, onScopeDispose, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import { getCapabilities, type Capabilities } from '@/services/capabilities'
+import { algorithmLabel, referenceLabel } from '@/utils/versionLabels'
 
 const { t } = useI18n()
 const capabilities = ref<Capabilities | null>(null)
@@ -62,11 +63,11 @@ onScopeDispose(() => controller?.abort())
         :key="`${profile.id}:${profile.version}`"
       >
         <dt>{{ t('publicPages.profile') }}</dt>
-        <dd>{{ profile.id }} · {{ profile.version }}</dd>
+        <dd>{{ algorithmLabel(profile.id) }} · {{ profile.version }}</dd>
       </div>
       <div>
         <dt>{{ t('publicPages.reference') }}</dt>
-        <dd>{{ capabilities.reference_release_id }}</dd>
+        <dd>{{ referenceLabel(capabilities.reference_release_id) }}</dd>
       </div>
     </dl>
   </div>

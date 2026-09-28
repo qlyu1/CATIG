@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { NButton, NPopconfirm } from 'naive-ui'
+import { NButton, NDropdown, NIcon, NPopconfirm, NTag } from 'naive-ui'
+import { DotsVertical } from '@vicons/tabler'
 import { useI18n } from 'vue-i18n'
 
 import AdminStatusTag from '@/components/admin/AdminStatusTag.vue'
@@ -10,11 +11,13 @@ defineProps<{
   tasks: AdminTask[]
   cancellingTaskId?: string | null
   retryingTaskId?: string | null
+  manageExamples?: boolean
 }>()
 
 const emit = defineEmits<{
   cancel: [task: AdminTask]
   retry: [task: AdminTask]
+  example: [task: AdminTask]
 }>()
 
 const { t } = useI18n()
@@ -52,7 +55,12 @@ function retryable(task: AdminTask): boolean {
               :to="{ name: 'admin-task-detail', params: { taskId: task.id } }"
               class="task-link"
             >
-              <strong>{{ task.project_name }}</strong>
+              <span class="task-name"><strong>{{ task.project_name }}</strong><NTag
+                v-if="task.is_example"
+                size="small"
+                type="success"
+                :bordered="false"
+              >{{ t('admin.tasks.example') }}</NTag></span>
               <code>{{ task.id }}</code>
             </RouterLink>
           </td>
@@ -69,6 +77,23 @@ function retryable(task: AdminTask): boolean {
           </td>
           <td>
             <div class="task-actions">
+              <NDropdown
+                v-if="manageExamples && (task.status === 'completed' || task.is_example)"
+                trigger="click"
+                :options="[{ key: 'example', label: t(task.is_example ? 'admin.tasks.unpublishExample' : 'admin.tasks.publishExample') }]"
+                @select="emit('example', task)"
+              >
+                <NButton
+                  quaternary
+                  circle
+                  size="small"
+                  :aria-label="t('admin.tasks.more')"
+                >
+                  <template #icon>
+                    <NIcon :component="DotsVertical" />
+                  </template>
+                </NButton>
+              </NDropdown>
               <RouterLink :to="{ name: 'admin-task-detail', params: { taskId: task.id } }">
                 <NButton
                   text
@@ -126,6 +151,8 @@ function retryable(task: AdminTask): boolean {
 .task-link { display: grid; gap: 0.18rem; min-width: 12rem; color: var(--text-strong); text-decoration: none; }
 .task-link:hover strong { color: var(--accent); }
 .task-link strong { font-size: var(--font-size-dense); font-weight: 650; }
+.task-name { display: flex; align-items: center; gap: 0.5rem; min-width: 0; }
+.task-name :deep(.n-tag) { flex-shrink: 0; }
 .task-link code { color: var(--text-muted); font-family: var(--font-mono); font-size: var(--font-size-caption); }
 .task-scope { white-space: nowrap; }
 .task-scope span, .task-scope small { display: block; }

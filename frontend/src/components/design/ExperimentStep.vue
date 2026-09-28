@@ -5,6 +5,7 @@ import { NButton, NCollapse, NCollapseItem, NFormItem, NInput, NInputNumber, NSe
 
 import type { Capabilities } from '@/services/capabilities'
 import type { CrisprMode, ExperimentDraft, Species } from '@/types/design'
+import { algorithmLabel } from '@/utils/versionLabels'
 
 const props = defineProps<{
   model: DeepReadonly<ExperimentDraft>
@@ -105,7 +106,7 @@ const defaultProfile = computed(() =>
           </NFormItem>
           <div class="profile-readout">
             <span>{{ $t('design.experiment.algorithmProfile') }}</span>
-            <code>{{ defaultProfile?.id ?? '—' }} · {{ defaultProfile?.version ?? '—' }}</code>
+            <code>{{ algorithmLabel(defaultProfile?.id) }} · {{ defaultProfile?.version ?? '—' }}</code>
           </div>
         </div>
       </NCollapseItem>

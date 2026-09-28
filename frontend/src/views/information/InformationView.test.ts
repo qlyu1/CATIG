@@ -4,6 +4,7 @@ import { createI18n } from 'vue-i18n'
 import { createMemoryHistory, createRouter } from 'vue-router'
 
 import { EXAMPLE_GENES } from '@/constants/designExamples'
+import ExampleProjects from '@/components/information/ExampleProjects.vue'
 import en from '@/i18n/locales/en-US'
 import zh from '@/i18n/locales/zh-CN'
 import { routes } from '@/router/routes'
@@ -11,8 +12,10 @@ import { getCapabilities } from '@/services/capabilities'
 import { designCapabilities } from '@/test/designCapabilities'
 import { copyText } from '@/utils/clipboard'
 import InformationView from './InformationView.vue'
+import ContactView from './ContactView.vue'
 
 vi.mock('@/services/capabilities', () => ({ getCapabilities: vi.fn() }))
+vi.mock('@/services/examples', () => ({ getExamples: vi.fn().mockResolvedValue({ items: [] }) }))
 vi.mock('@/utils/clipboard', () => ({ copyText: vi.fn() }))
 enableAutoUnmount(afterEach)
 
@@ -40,6 +43,17 @@ beforeEach(() => {
 })
 
 describe.each(['zh-CN', 'en-US'])('public information in %s', locale => {
+  it('separates public examples from the guide and omits implementation commentary', async () => {
+    const { wrapper } = await render('help', locale)
+    expect(wrapper.get('.information-content').findComponent(ExampleProjects).exists()).toBe(true)
+    expect(wrapper.get('.information-article').findComponent(ExampleProjects).exists()).toBe(false)
+    expect(wrapper.get('.information-article').find('.template-downloads').exists()).toBe(true)
+    const prose = wrapper.get('.information-prose')
+    expect(prose.element.firstElementChild?.tagName).toBe('H2')
+    expect(prose.text()).not.toMatch(/页首的「查看示例结果」|该区域不显示|不会加入你的本地任务列表|not added to your local task history|hidden until examples are published/)
+    expect(prose.text()).toContain(locale === 'zh-CN' ? '低活性不触发回退' : 'low activity does not')
+  })
+
   it('describes verified data handling without maintenance notes or placeholders', async () => {
     const { wrapper } = await render('privacy', locale)
     expect(wrapper.get('h1').text()).toBe(locale === 'zh-CN' ? '隐私与数据使用说明' : 'Privacy and data use')
@@ -72,7 +86,7 @@ describe.each(['zh-CN', 'en-US'])('public information in %s', locale => {
     expect(wrapper.findAll('.template-downloads a[download]')).toHaveLength(2)
   })
 
-  it.each(pages)('renders %s anonymously with working section and related-page links', async page => {
+  it.each(pages.filter(page => page !== 'contact'))('renders %s anonymously with working section and related-page links', async page => {
     const { wrapper, router } = await render(page, locale)
     expect(router.currentRoute.value.meta.requiresAdmin).not.toBe(true)
     expect(wrapper.findComponent(InformationView).exists()).toBe(true)
@@ -91,6 +105,26 @@ describe.each(['zh-CN', 'en-US'])('public information in %s', locale => {
     expect(links[1]!.attributes('aria-current')).toBe('location')
     expect(wrapper.findAll('.information-related a').length).toBeGreaterThanOrEqual(3)
   })
+
+  it('presents Contact as a standalone page with institutional details and support sections', async () => {
+    const { wrapper, router, i18n } = await render('contact', locale)
+    expect(router.currentRoute.value.meta.requiresAdmin).not.toBe(true)
+    expect(wrapper.findComponent(ContactView).exists()).toBe(true)
+    expect(wrapper.findComponent(InformationView).exists()).toBe(false)
+    expect(wrapper.find('.information-sidebar').exists()).toBe(false)
+    expect(wrapper.findAll('h1')).toHaveLength(1)
+    expect(wrapper.get('.contact-identity h2').text()).toBe('Lyu Lab')
+    expect(wrapper.get('.contact-identity__content a').attributes('href')).toBe('mailto:qlyu@cqu.edu.cn')
+    expect(wrapper.findAll('.contact-enquiries section')).toHaveLength(2)
+    expect(wrapper.get('.contact-copy').text()).toContain(locale === 'zh-CN' ? '请勿发送访问令牌' : 'Do not send access tokens')
+    expect(wrapper.find('form').exists()).toBe(false)
+    expect(getCapabilities).not.toHaveBeenCalled()
+    expect(wrapper.findAll('.contact-links a').map(link => link.attributes('href'))).toEqual(['/help', '/license'])
+    i18n.global.locale.value = locale === 'zh-CN' ? 'en-US' : 'zh-CN'
+    await flushPromises()
+    expect(wrapper.get('h1').text()).toBe(locale === 'zh-CN' ? 'Contact and support' : '联系与支持')
+    expect(wrapper.get('.contact-identity__content a').text()).toBe('qlyu@cqu.edu.cn')
+  })
 })
 
 it('switches language and public pages without stale content', async () => {
@@ -98,7 +132,7 @@ it('switches language and public pages without stale content', async () => {
   expect(wrapper.get('h1').text()).toBe('使用帮助')
   i18n.global.locale.value = 'en-US'
   await flushPromises()
-  expect(wrapper.get('h1').text()).toBe('Using ContextTSS-CRISPR')
+  expect(wrapper.get('h1').text()).toBe('Using CATIG')
   await wrapper.get('.information-prose a[href="/methods"]').trigger('click')
   await flushPromises()
   expect(router.currentRoute.value.name).toBe('methods')
@@ -153,13 +187,13 @@ it('waits for copying to finish and prevents concurrent clipboard writes', async
 
 it('renders the contact email directly from Markdown without i18n compilation errors', async () => {
   const { wrapper } = await render('contact')
-  expect(wrapper.get('.information-prose a[href="mailto:qlyu@cqu.edu.cn"]').text()).toBe('qlyu@cqu.edu.cn')
+  expect(wrapper.get('.contact-identity__content a[href="mailto:qlyu@cqu.edu.cn"]').text()).toBe('qlyu@cqu.edu.cn')
   expect(wrapper.text()).toContain('Medical Research Center')
 })
 
 it('opens Privacy from a Markdown link and keeps language switching on the same page', async () => {
   const { wrapper, router, i18n } = await render('contact')
-  await wrapper.get('.information-prose a[href="/privacy"]').trigger('click')
+  await wrapper.get('.contact-copy a[href="/privacy"]').trigger('click')
   await flushPromises()
   expect(router.currentRoute.value.name).toBe('privacy')
   expect(wrapper.get('h1').text()).toBe('隐私与数据使用说明')

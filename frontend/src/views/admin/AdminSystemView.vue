@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { algorithmLabel, referenceLabel } from '@/utils/versionLabels'
 import { NAlert, NButton, NTag } from 'naive-ui'
 import { onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -43,7 +44,6 @@ onMounted(load)
 <template>
   <section class="admin-page">
     <AdminPageHeader
-      :eyebrow="t('admin.system.eyebrow')"
       :title="t('admin.system.title')"
       :description="t('admin.system.description')"
     >
@@ -84,7 +84,7 @@ onMounted(load)
               <div>
                 <dt>{{ t('admin.system.release') }}</dt>
                 <dd class="admin-code">
-                  {{ resource.release_id || '—' }}
+                  {{ referenceLabel(resource.release_id) }}
                 </dd>
               </div>
               <div>
@@ -123,7 +123,7 @@ onMounted(load)
               :key="`${algorithm.id}@${algorithm.version}`"
             >
               <div>
-                <strong>{{ algorithm.id }}</strong>
+                <strong>{{ algorithmLabel(algorithm.id) }}</strong>
                 <code>{{ algorithm.version }}</code>
               </div>
               <div class="algorithm-modes">
@@ -159,15 +159,15 @@ onMounted(load)
 .resource-details > div { border-bottom: 0; }
 .resource-errors { margin: 0 1rem 1rem; }
 .resource-errors ul { margin: 0; padding-left: 1.2rem; }
-.resource-errors li { font-family: var(--font-mono); font-size: 0.66rem; overflow-wrap: anywhere; }
+.resource-errors li { font-family: var(--font-mono); font-size: 0.75rem; overflow-wrap: anywhere; }
 .algorithm-list > article { display: grid; grid-template-columns: minmax(10rem, 1fr) auto auto; align-items: center; gap: 1rem; padding: 0.85rem 1rem; border-bottom: 1px solid var(--border-subtle); }
 .algorithm-list > article:last-child { border-bottom: 0; }
 .algorithm-list > article > div:first-child { display: grid; gap: 0.2rem; }
-.algorithm-list strong { color: var(--text-strong); font-size: 0.76rem; }
-.algorithm-list code { color: var(--text-soft); font-size: 0.64rem; }
+.algorithm-list strong { color: var(--text-strong); font-size: 0.8125rem; }
+.algorithm-list code { color: var(--text-muted); font-size: 0.75rem; }
 .algorithm-modes { display: flex; flex-wrap: wrap; gap: 0.25rem; }
 .algorithm-state { display: grid; justify-items: end; gap: 0.2rem; }
-.algorithm-state span { color: var(--text-soft); font-size: 0.6rem; }
+.algorithm-state span { color: var(--text-muted); font-size: 0.75rem; }
 
 @media (max-width: 1050px) {
   .system-grid { grid-template-columns: 1fr; }

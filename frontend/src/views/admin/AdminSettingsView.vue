@@ -50,9 +50,8 @@ onMounted(load)
 </script>
 
 <template>
-  <section class="admin-page">
+  <section class="admin-page admin-page--settings">
     <AdminPageHeader
-      :eyebrow="t('admin.settings.eyebrow')"
       :title="t('admin.settings.title')"
       :description="t('admin.settings.description')"
     />

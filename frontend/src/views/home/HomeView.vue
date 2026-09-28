@@ -6,6 +6,20 @@ import ResultOverview from '@/components/home/ResultOverview.vue'
 
 <template>
   <HomeHero />
-  <HomeDesignModes />
-  <ResultOverview />
+  <div class="home-discovery">
+    <HomeDesignModes />
+  </div>
+  <div class="home-results">
+    <ResultOverview />
+  </div>
 </template>
+
+<style scoped>
+.home-discovery, .home-results { background: var(--surface-neutral); }
+.home-discovery { padding-block: 2.5rem; }
+.home-results { padding-block: 0 2.5rem; }
+@media (max-width: 600px) {
+  .home-discovery { padding-block: 1.75rem; }
+  .home-results { padding-block: 0 1.75rem; }
+}
+</style>

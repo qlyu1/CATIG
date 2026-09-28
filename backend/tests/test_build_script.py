@@ -1,6 +1,8 @@
 """Exercise the release command without building or publishing Docker images."""
 import os
+import shutil
 import subprocess
+import tempfile
 from pathlib import Path
 
 import pytest
@@ -8,7 +10,7 @@ import pytest
 SCRIPT = Path(__file__).resolve().parents[2] / "scripts" / "build.sh"
 
 
-def run_build(*args: str, fail_frontend: bool = False) -> subprocess.CompletedProcess[str]:
+def run_build(*args: str, fail_frontend: bool = False, missing_source: bool = False) -> subprocess.CompletedProcess[str]:
     env = {key: value for key, value in os.environ.items() if not key.startswith("VIVO_SGRNA_")}
     env["TEST_FAIL_FRONTEND"] = "1" if fail_frontend else "0"
     shell = '''
@@ -21,8 +23,21 @@ docker() {
 export -f docker
 exec bash "$@"
 '''
-    return subprocess.run(["bash", "-c", shell, "build-test", str(SCRIPT), *args],
-                          env=env, text=True, capture_output=True, timeout=10)
+    with tempfile.TemporaryDirectory(prefix='catig-build-test-') as folder:
+        root = Path(folder)
+        script = root / 'scripts/build.sh'
+        script.parent.mkdir()
+        shutil.copyfile(SCRIPT, script)
+        from app.design.native.build import SOURCES
+        tool = root / 'raw-data/crispritz/2.6.6/tool'
+        for name in ['LICENSE', *('sourceCode/CRISPRofiler/' + name for name in SOURCES)]:
+            if missing_source and name.endswith('include/crispritz.h'):
+                continue
+            path = tool / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text('fixture')
+        return subprocess.run(["bash", "-c", shell, "build-test", str(script), *args],
+                              env=env, text=True, capture_output=True, timeout=10)
 
 
 @pytest.mark.parametrize("platform", ["linux/amd64", "linux/arm64"])
@@ -54,3 +69,10 @@ def test_failed_build_does_not_publish() -> None:
     result = run_build("--push", fail_frontend=True)
     assert result.returncode == 42
     assert "DOCKER push" not in result.stdout
+
+
+def test_missing_tool_source_explains_download_without_building() -> None:
+    result = run_build(missing_source=True)
+    assert result.returncode == 1
+    assert 'download_reference_data.py --group tools' in result.stderr
+    assert 'DOCKER ' not in result.stdout

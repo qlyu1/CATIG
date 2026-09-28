@@ -152,7 +152,7 @@ const router = useRouter()
           icon-placement="right"
           @click="router.push({ name: 'design' })"
         >
-          {{ t('navigation.design') }}
+          {{ t('home.newDesign') }}
           <template #icon>
             <NIcon class="hero__start-icon">
               <ArrowRight />

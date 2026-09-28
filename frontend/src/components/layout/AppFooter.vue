@@ -1,11 +1,13 @@
 <script setup lang="ts">
-import { Mail } from '@vicons/tabler'
+import { BrandGithub, Mail } from '@vicons/tabler'
 import { useI18n } from 'vue-i18n'
 
 import LogoMark from '@/components/common/LogoMark.vue'
 
 defineProps<{ compact?: boolean }>()
 const { t } = useI18n()
+const repositoryUrl = 'https://github.com/Yonkers/CATIG'
+const licenseUrl = `${repositoryUrl}/blob/main/LICENSE`
 </script>
 
 <template>
@@ -44,13 +46,23 @@ const { t } = useI18n()
       :aria-label="t('publicPages.related')"
     >
       <div class="app-footer__links">
-        <RouterLink
+        <template
           v-for="page in (compact ? ['help', 'contact'] : ['methods', 'help', 'license', 'privacy', 'contact'])"
           :key="page"
-          :to="{ name: page }"
         >
-          {{ t(`publicPages.navigation.${page}`) }}
-        </RouterLink>
+          <a
+            v-if="page === 'license'"
+            :href="licenseUrl"
+            target="_blank"
+            rel="noopener noreferrer"
+          >{{ t('publicPages.navigation.license') }}</a>
+          <RouterLink
+            v-else
+            :to="{ name: page }"
+          >
+            {{ t(`publicPages.navigation.${page}`) }}
+          </RouterLink>
+        </template>
       </div>
     </nav>
     <div class="app-footer__bottom">
@@ -60,7 +72,16 @@ const { t } = useI18n()
         class="app-footer__licenses"
       >
         <a
-          href="https://opensource.org/license/mit"
+          class="app-footer__code"
+          :href="repositoryUrl"
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          <BrandGithub aria-hidden="true" focusable="false" />
+          <span>{{ t('publicPages.codeRepository') }}</span>
+        </a>
+        <a
+          :href="licenseUrl"
           target="_blank"
           rel="noopener noreferrer"
         >{{ t('publicPages.codeLicense') }}</a>
@@ -94,6 +115,9 @@ const { t } = useI18n()
 .app-footer__links a.router-link-active { color: var(--accent); font-weight: 600; }
 .app-footer__bottom { grid-area: bottom; display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: 0.5rem 1.5rem; margin-top: 0.85rem; padding-top: 0.85rem; border-top: 1px solid var(--border-subtle); font-size: 0.68rem; }
 .app-footer__licenses { display: flex; align-items: center; flex-wrap: wrap; gap: 0.5rem 1.5rem; }
+.app-footer__licenses a { display: inline-flex; align-items: center; min-height: 1.5rem; }
+.app-footer__code { gap: 0.35rem; white-space: nowrap; }
+.app-footer__code svg { width: 0.95rem; height: 0.95rem; flex-shrink: 0; }
 .app-footer__copyright { color: var(--text-muted); }
 @media (max-width: 800px) {
   .app-footer { grid-template-columns: minmax(0, 1fr); grid-template-areas: "brand" "contact" "navigation" "bottom"; gap: 1.25rem; margin-block-start: 2rem; padding-block: 1.75rem 1rem; }

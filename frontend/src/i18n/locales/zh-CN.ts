@@ -137,6 +137,7 @@ export default {
     close: '关闭',
   },
   home: {
+    newDesign: '新建设计',
     title: 'CATIG：基于细胞与组织背景的 TSS 引导 RNA 设计平台',
     headlineContext: '基于细胞与组织背景的',
     headlineDesign: 'TSS 引导 RNA 设计平台',

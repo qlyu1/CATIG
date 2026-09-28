@@ -121,7 +121,7 @@ export default {
   navigation: {
     label: 'Primary navigation',
     home: 'Home',
-    design: 'New design',
+    design: 'Design',
     tasks: 'Task list',
     methods: 'Methods',
     help: 'Help',
@@ -137,6 +137,7 @@ export default {
     close: 'Close',
   },
   home: {
+    newDesign: 'New design',
     title: 'CATIG: Context-Aware TSS Informed Guide RNA',
     headlineContext: 'Context-Aware TSS',
     headlineDesign: 'Informed Guide RNA',

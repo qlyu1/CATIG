@@ -31,10 +31,24 @@ describe.each(['zh-CN', 'en-US'])('public navigation in %s', locale => {
     expect(wrapper.get('.brand').attributes('aria-label')).toBe('CATIG')
     expect(wrapper.get('.app-footer__name').text()).toBe('CATIG')
     expect(header.findAll('a').map(a => a.attributes('href'))).toEqual(['/', '/design', '/tasks', '/methods', '/help'])
+    expect(header.get('a[href="/design"]').text()).toBe(locale === 'en-US' ? 'Design' : zh.navigation.design)
+    expect(en.history.newDesign).toBe('New design')
     expect(header.get('a[href="/methods"]').text()).toBe(locale === 'zh-CN' ? '方法' : 'Methods')
     expect(header.get('a[href="/help"]').text()).toBe(locale === 'zh-CN' ? '帮助' : 'Help')
     const footer = wrapper.get('.app-footer')
-    expect(footer.findAll('nav a').map(a => a.attributes('href'))).toEqual(['/methods', '/help', '/license', '/privacy', '/contact'])
+    const repositoryUrl = 'https://github.com/Yonkers/CATIG'
+    const licenseUrl = `${repositoryUrl}/blob/main/LICENSE`
+    expect(footer.findAll('nav a').map(a => a.attributes('href'))).toEqual(['/methods', '/help', licenseUrl, '/privacy', '/contact'])
+    expect(footer.get(`a[href="${repositoryUrl}"]`).text()).toBe('Code')
+    const codeIcon = footer.get('.app-footer__code svg')
+    expect(codeIcon.attributes('aria-hidden')).toBe('true')
+    expect(codeIcon.attributes('focusable')).toBe('false')
+    expect(footer.get(`.app-footer__licenses a[href="${licenseUrl}"]`).text()).toBe('MIT License')
+    for (const link of footer.findAll('a[href^="https://github.com/"]')) {
+      expect(link.attributes('target')).toBe('_blank')
+      expect(link.attributes('rel')).toBe('noopener noreferrer')
+    }
+    expect(footer.find('a[href="https://opensource.org/license/mit"]').exists()).toBe(false)
     expect(footer.get('a[href="mailto:qlyu@cqu.edu.cn"]').exists()).toBe(true)
     const affiliation = 'Medical Research Center, Chongqing Academy of Medical Sciences, Chongqing General Hospital, Chongqing University, Chongqing, China'
     expect(footer.get('address').text()).toBe(affiliation)

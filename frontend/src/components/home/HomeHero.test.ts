@@ -55,6 +55,7 @@ describe('CATIG homepage introduction', () => {
     expect(wrapper.get('.hero__description strong').text()).toBe('Perturb-seq sgRNA Library Design')
 
     const buttons = wrapper.findAll('button')
+    expect(buttons[0]!.text()).toBe('New design')
     await buttons[0]!.trigger('click')
     await flushPromises()
     expect(router.currentRoute.value.name).toBe('design')

@@ -203,12 +203,12 @@ python scripts/verify_reference_data.py --reference-root /data/catig/reference-d
 
 ### 仅构建 Docker 镜像
 
-构建机无需下载大型参考数据，只需获取工具组：
+构建脚本优先使用 `raw-data` 中的工具源码；缺失时自动复用 `reference-data` 中完整的 CRISPRitz 源码和许可证。两处都未准备时，只需获取工具组，无需下载大型参考数据：
 
 ```bash
 python3 scripts/download_reference_data.py --group tools
 ./scripts/build.sh
-# 镜像只复制原始工具目录中的小型 C++ 源码和许可证，并在 Linux 构建阶段编译。
+# 镜像只复制所选目录中的小型 C++ 源码和许可证，并在 Linux 构建阶段编译。
 ```
 
 生产部署机使用已构建镜像，并挂载完整、已校验的 `reference-data/`，无需保留 `raw-data/`。镜像与参考数据必须使用相同的 CRISPRitz 源码提交；源码不匹配时 Worker 会拒绝执行任务。
@@ -397,6 +397,9 @@ make up SERVICES=api
 需要安装 Make、Docker Engine 和 Docker Compose v2。根目录 `Makefile` 复用 `scripts/build.sh` 构建镜像，复用正式 `deploy/compose.yml` 部署服务；不运行开发服务。部署命令读取根目录 `.env`，构建命令沿用脚本参数和 Shell 环境配置，不自动读取 `.env`。直接执行 `make` 或 `make help` 查看帮助。
 
 ```bash
+python3 scripts/download_reference_data.py --group tools
+# 两个数据目录均无完整工具源码时执行；已有完整 reference-data 时可直接 make build。
+
 make build
 ```
 

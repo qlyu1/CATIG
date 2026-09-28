@@ -83,13 +83,25 @@ if [[ "${PLATFORM}" != "linux/amd64" && "${PLATFORM}" != "linux/arm64" ]]; then
   exit 2
 fi
 
-for source_file in LICENSE sourceCode/CRISPRofiler/{main,profiling,guide_searching,pam_searching,pre_computation,reading,analysis}.cpp sourceCode/CRISPRofiler/include/crispritz.h; do
-  if [[ ! -f "${PROJECT_ROOT}/raw-data/crispritz/2.6.6/tool/${source_file}" ]]; then
-    printf '%s\n' "CRISPRitz build inputs are missing. From the project root, run:" \
-      "python3 scripts/download_reference_data.py --group tools" >&2
-    exit 1
+has_crispritz_source() {
+  local source_file
+  for source_file in LICENSE sourceCode/CRISPRofiler/{main,profiling,guide_searching,pam_searching,pre_computation,reading,analysis}.cpp sourceCode/CRISPRofiler/include/crispritz.h; do
+    [[ -f "${PROJECT_ROOT}/$1/${source_file}" ]] || return 1
+  done
+}
+
+CRISPRITZ_SOURCE_DIR=""
+for source_dir in raw-data/crispritz/2.6.6/tool reference-data/offtarget/crispritz/2.6.6/tool; do
+  if has_crispritz_source "${source_dir}"; then
+    CRISPRITZ_SOURCE_DIR="${source_dir}"
+    break
   fi
 done
+if [[ -z "${CRISPRITZ_SOURCE_DIR}" ]]; then
+  printf '%s\n' "CRISPRitz build inputs are missing from raw-data and reference-data. From the project root, run:" \
+    "python3 scripts/download_reference_data.py --group tools" >&2
+  exit 1
+fi
 
 if ! command -v docker >/dev/null 2>&1; then
   printf '%s\n' "docker was not found in PATH." >&2
@@ -123,12 +135,16 @@ build_image() {
   if [[ "${NO_CACHE}" == "1" ]]; then
     command+=(--no-cache)
   fi
+  if [[ "${dockerfile}" == "deploy/backend.Dockerfile" ]]; then
+    command+=(--build-arg "CRISPRITZ_SOURCE_DIR=${CRISPRITZ_SOURCE_DIR}")
+  fi
   command+=(-f "${dockerfile}" -t "${image}" .)
   "${command[@]}"
 }
 
 cd "${PROJECT_ROOT}"
 printf 'Target platform: %s\n' "${PLATFORM}"
+printf 'CRISPRitz source: %s\n' "${CRISPRITZ_SOURCE_DIR}"
 printf 'Building %s\n' "${BACKEND_IMAGE}"
 build_image "${BACKEND_IMAGE}" deploy/backend.Dockerfile
 printf 'Building %s\n' "${FRONTEND_IMAGE}"

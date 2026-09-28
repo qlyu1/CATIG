@@ -34,6 +34,13 @@ def deployment_make(tmp_path):
     scripts = tmp_path / "scripts"
     scripts.mkdir()
     shutil.copy2(MAKEFILE.parent / "scripts" / "build.sh", scripts / "build.sh")
+    # Mirror the downloaded build inputs without depending on ignored local data.
+    from app.design.native.build import SOURCES
+    tool = tmp_path / "raw-data/crispritz/2.6.6/tool"
+    for name in ["LICENSE", *("sourceCode/CRISPRofiler/" + name for name in SOURCES)]:
+        source = tool / name
+        source.parent.mkdir(parents=True, exist_ok=True)
+        source.write_text("fixture", encoding="utf-8")
     (tmp_path / ".env").write_text("", encoding="utf-8")
     bindir = tmp_path / "bin"
     bindir.mkdir()
@@ -127,6 +134,8 @@ def test_build_without_deployment_env(deployment_make):
     assert result.returncode == 0, result.stderr
     assert len(calls) == 2
     assert all(call.startswith("build --platform linux/amd64 ") for call in calls)
+    assert '--build-arg CRISPRITZ_SOURCE_DIR=raw-data/crispritz/2.6.6/tool' in calls[0]
+    assert '--build-arg' not in calls[1]
     assert not any(call.startswith("push ") for call in calls)
 
 
@@ -148,3 +157,42 @@ def test_make_build_rejects_invalid_platform_before_docker(deployment_make):
     result, calls = run("build", "BUILD_ARGS=--platform invalid")
     assert result.returncode != 0
     assert calls == []
+
+
+@pytest.mark.parametrize("target", ["build", "push"])
+def test_missing_build_sources_explain_preparation_before_docker(deployment_make, target):
+    run, root = deployment_make
+    (root / "raw-data/crispritz/2.6.6/tool/sourceCode/CRISPRofiler/include/crispritz.h").unlink()
+    result, calls = run(target)
+    assert result.returncode != 0
+    assert "python3 scripts/download_reference_data.py --group tools" in result.stderr
+    assert calls == []
+
+
+@pytest.mark.parametrize("target", ["build", "push"])
+@pytest.mark.parametrize("partial_raw", [False, True])
+def test_build_reuses_complete_reference_sources(deployment_make, target, partial_raw):
+    run, root = deployment_make
+    raw = root / "raw-data/crispritz/2.6.6/tool"
+    reference = root / "reference-data/offtarget/crispritz/2.6.6/tool"
+    reference.parent.mkdir(parents=True)
+    shutil.move(str(raw), reference)
+    if partial_raw:
+        raw.mkdir()
+        (raw / 'LICENSE').write_text('incomplete raw input')
+    result, calls = run(target)
+    assert result.returncode == 0, result.stderr
+    assert '--build-arg CRISPRITZ_SOURCE_DIR=reference-data/offtarget/crispritz/2.6.6/tool' in calls[0]
+    assert '--build-arg' not in calls[1]
+    assert len(calls) == (4 if target == 'push' else 2)
+    assert (reference / 'LICENSE').read_text() == 'fixture'
+
+
+def test_build_prefers_complete_raw_sources(deployment_make):
+    run, root = deployment_make
+    raw = root / "raw-data/crispritz/2.6.6/tool"
+    reference = root / "reference-data/offtarget/crispritz/2.6.6/tool"
+    shutil.copytree(raw, reference)
+    result, calls = run('build')
+    assert result.returncode == 0, result.stderr
+    assert '--build-arg CRISPRITZ_SOURCE_DIR=raw-data/crispritz/2.6.6/tool' in calls[0]

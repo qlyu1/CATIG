@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Book, FilePlus, Help, Home, Language, List, Login, Moon, Sun } from '@vicons/tabler'
+import { Book, FilePlus, Help, Home, Language, List, Moon, Sun } from '@vicons/tabler'
 import { NButton, NIcon } from 'naive-ui'
 import { useI18n } from 'vue-i18n'
 
@@ -74,23 +74,6 @@ const appStore = useAppStore()
       </nav>
 
       <div class="header-actions">
-        <RouterLink
-          class="header-login"
-          :to="{ name: 'admin-login' }"
-          :aria-label="t('navigation.admin')"
-        >
-          <NIcon
-            class="app-header-icon"
-            :size="16"
-          >
-            <Login />
-          </NIcon>
-          <span>{{ t('navigation.admin') }}</span>
-        </RouterLink>
-        <span
-          class="header-divider"
-          aria-hidden="true"
-        />
         <NButton
           quaternary
           size="small"
@@ -208,36 +191,6 @@ const appStore = useAppStore()
   justify-self: end;
 }
 
-.header-login {
-  display: inline-flex;
-  gap: 0.42rem;
-  align-items: center;
-  padding: 0.42rem 0.62rem;
-  border: 1px solid transparent;
-  border-radius: var(--radius-control-small);
-  color: var(--text-muted);
-  font-size: 0.82rem;
-  font-weight: 650;
-  text-decoration: none;
-  transition: color 160ms ease, background-color 160ms ease, border-color 160ms ease;
-}
-
-.header-login:hover,
-.header-login.router-link-exact-active {
-  border-color: var(--border-subtle);
-  background: var(--accent-soft);
-  color: var(--text-strong);
-}
-
-.header-login :deep(.app-header-icon) { opacity: 0.8; }
-
-.header-divider {
-  width: 1px;
-  height: 1.15rem;
-  margin-inline: 0.15rem;
-  background: var(--border-subtle);
-}
-
 @media (max-width: 1100px) {
   .app-header { height: auto; }
   .app-header__inner { grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: var(--header-height) auto; }
@@ -251,16 +204,10 @@ const appStore = useAppStore()
   .brand__name { font-size: 0.875rem; letter-spacing: -0.02em; }
   .brand__mark { width: 1.75rem; height: 1.75rem; }
   .header-actions { gap: 0.12rem; }
-  .header-login { padding-inline: 0.4rem; }
   .header-control-label { display: none; }
-  .header-divider { margin-inline: 0.05rem; }
   .desktop-navigation { justify-content: space-between; gap: 0.15rem; }
   .desktop-navigation a { padding: 0.35rem 0.3rem; font-size: 0.75rem; }
   .desktop-navigation :deep(.app-header-icon) { display: none; }
-}
-
-@media (max-width: 380px) {
-  .header-login span { display: none; }
 }
 
 @media (max-width: 360px) {

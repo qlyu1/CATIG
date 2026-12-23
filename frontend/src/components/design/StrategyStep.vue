@@ -131,8 +131,9 @@ function updateTssPolicy(value: TssPolicy): void {
         @update="emit('update', $event)"
       />
       <NFormItem
-        class="strategy-tss-policy"
+        class="strategy-parameter"
         :label="$t('design.strategy.tssPolicy')"
+        :show-feedback="false"
       >
         <NSelect
           :value="props.model.tssPolicy"
@@ -140,7 +141,10 @@ function updateTssPolicy(value: TssPolicy): void {
           @update:value="updateTssPolicy($event as TssPolicy)"
         />
       </NFormItem>
-      <NFormItem :label="$t('design.strategy.minimumCageActivity')">
+      <NFormItem
+        class="strategy-parameter"
+        :label="$t('design.strategy.minimumCageActivity')"
+      >
         <NInputNumber
           :value="props.model.minimumTpm"
           :input-props="{ 'aria-describedby': cageActivityHelpId }"
@@ -157,7 +161,10 @@ function updateTssPolicy(value: TssPolicy): void {
           </span>
         </template>
       </NFormItem>
-      <NFormItem :label="$t('design.strategy.detectionFraction')">
+      <NFormItem
+        class="strategy-parameter"
+        :label="$t('design.strategy.detectionFraction')"
+      >
         <NInputNumber
           :value="props.model.minimumDetectionFraction"
           :input-props="{ 'aria-describedby': detectionFractionHelpId }"
@@ -177,7 +184,7 @@ function updateTssPolicy(value: TssPolicy): void {
       </NFormItem>
       <div
         v-if="props.model.tssPolicy !== 'user_defined_tss'"
-        class="switch-field form-grid__wide"
+        class="switch-field form-grid__wide strategy-fallback"
       >
         <strong class="switch-field__title">{{ t('tss.allowFallback') }}</strong>
         <NSwitch
@@ -424,11 +431,28 @@ function updateTssPolicy(value: TssPolicy): void {
 .method-scope summary { cursor: pointer; color: var(--text-strong); }
 .method-scope li + li { margin-top: 0.4rem; }
 .strategy-form-grid {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  --strategy-label-width: 195px;
+  grid-template-columns: minmax(0, 1fr);
+  container: strategy-form / inline-size;
 }
 
-.strategy-tss-policy {
-  align-self: start;
+.strategy-parameter {
+  margin-block-end: 0.5rem;
+}
+
+.strategy-fallback {
+  display: flex;
+  flex-wrap: wrap;
+}
+
+.strategy-fallback > .switch-field__help {
+  flex-basis: 100%;
+}
+
+.strategy-parameter :deep(.n-input-number),
+.strategy-parameter :deep(.n-select) {
+  width: 100%;
+  min-width: 0;
 }
 
 .strategy-field-help {
@@ -438,9 +462,39 @@ function updateTssPolicy(value: TssPolicy): void {
   line-height: 1.6;
 }
 
-@media (max-width: 680px) {
-  .strategy-form-grid {
-    grid-template-columns: 1fr;
+/* Keep Naive UI's stacked fields on narrow panels. On wider panels its
+   existing label, control and feedback slots form one row per parameter. */
+@container strategy-form (min-width: 42rem) {
+  .strategy-form-grid > .strategy-parameter,
+  .strategy-form-grid > .strategy-fallback,
+  .strategy-form-grid > .context-field {
+    column-gap: 1.25rem;
+    align-items: center;
+  }
+
+  .strategy-form-grid > .strategy-fallback {
+    display: grid;
+    grid-template-columns: var(--strategy-label-width) minmax(0, 1fr);
+    justify-items: start;
+  }
+
+  .strategy-form-grid > .strategy-parameter {
+    grid-template-areas: 'label blank feedback';
+    grid-template-columns: var(--strategy-label-width) 180px minmax(0, 1fr);
+    grid-template-rows: auto;
+  }
+
+  .strategy-form-grid > .context-field {
+    grid-template-areas: 'label blank' '. feedback';
+    grid-template-columns: var(--strategy-label-width) minmax(0, 1fr);
+    grid-template-rows: auto auto;
+  }
+
+  .context-field :deep(.n-form-item-label),
+  .strategy-parameter :deep(.n-form-item-label),
+  .strategy-parameter :deep(.n-form-item-feedback-wrapper:not(:empty)) {
+    min-height: 0;
+    padding: 0;
   }
 }
 </style>

@@ -63,7 +63,7 @@ function selectGroup(group: ExpressionContextFilter): void {
     class="form-grid__wide context-field"
   >
     <NSelect
-      :value="props.model.contextId"
+      :value="props.model.contextId || null"
       :options="contextOptions"
       :loading="contextSearch.loading.value"
       :placeholder="$t('design.strategy.contextPlaceholder')"
@@ -120,14 +120,16 @@ function selectGroup(group: ExpressionContextFilter): void {
         </div>
       </template>
     </NSelect>
-    <small
-      v-if="contextSearch.errorCode.value"
-      class="field-error"
-    >{{ $t('design.strategy.contextError', { code: contextSearch.errorCode.value }) }}</small>
-    <small
-      v-else
-      class="context-field__help"
-    >{{ $t('design.strategy.contextHelp', { count: contextSearch.counts.value.all }) }}</small>
+    <template #feedback>
+      <small
+        v-if="contextSearch.errorCode.value"
+        class="field-error"
+      >{{ $t('design.strategy.contextError', { code: contextSearch.errorCode.value }) }}</small>
+      <small
+        v-else
+        class="context-field__help"
+      >{{ $t('design.strategy.contextHelp', { count: contextSearch.counts.value.all }) }}</small>
+    </template>
   </NFormItem>
 </template>
 
@@ -175,7 +177,6 @@ function selectGroup(group: ExpressionContextFilter): void {
 
 .context-field__help {
   display: block;
-  margin-top: 0.45rem;
   color: var(--text-soft);
   font-size: 0.7rem;
   line-height: 1.45;

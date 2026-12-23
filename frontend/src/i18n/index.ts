@@ -5,7 +5,7 @@ import zhCN from '@/i18n/locales/zh-CN'
 
 export const i18n = createI18n({
   legacy: false,
-  locale: 'zh-CN',
+  locale: 'en-US',
   fallbackLocale: 'en-US',
   messages: {
     'zh-CN': zhCN,

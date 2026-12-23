@@ -28,8 +28,8 @@ describe.each(['zh-CN', 'en-US'])('TSS fallback option in %s', locale => {
     })
     const label = i18n.global.t('tss.allowFallback')
     expect(label).toBe(locale === 'zh-CN'
-      ? 'FANTOM 注释缺失时允许使用通用 TSS'
-      : 'Allow generic TSS when FANTOM annotation is missing')
+      ? '允许使用通用 TSS'
+      : 'Allow generic TSS fallback')
     expect(i18n.global.t('design.strategy.findings.NO_ACTIVE_TSS.description'))
       .toContain(locale === 'zh-CN' ? '不触发通用 TSS 回退' : 'does not trigger generic TSS fallback')
     expect(wrapper.html()).toContain(label)

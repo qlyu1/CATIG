@@ -7,7 +7,7 @@ export type ThemePreference = 'light' | 'dark' | 'system'
 
 export const useAppStore = defineStore('app', () => {
   const preferredDark = usePreferredDark()
-  const locale = useStorage<SupportedLocale>('vivo-sgrna:locale', 'zh-CN')
+  const locale = useStorage<SupportedLocale>('vivo-sgrna:locale', 'en-US')
   const themePreference = useStorage<ThemePreference>('vivo-sgrna:theme', 'system')
 
   const isDark = computed(

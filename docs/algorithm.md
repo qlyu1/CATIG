@@ -2,7 +2,7 @@
 
 > 状态：Maintained（候选设计与计算证据评估；合成导出为独立扩展）  
 > 适用范围：`backend/app/design`、资源 adapter、Worker 与科学测试  
-> 关联文档：[总体架构](architecture.md) · [后端架构](backend.md)
+> 关联文档：[项目架构](architecture.md) · [参考数据准备](../README.md#参考数据)
 
 ## 1. 目标与范围
 

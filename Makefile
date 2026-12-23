@@ -31,7 +31,7 @@ help:
 	  'Examples: make deploy SERVICES="api worker"' \
 	  '          make build BUILD_ARGS="--tag 2026.09.15 --platform linux/amd64"' \
 	  '          make logs SERVICES=worker' \
-	  '          make admin ADMIN_USER=moryu' \
+	  '          make admin ADMIN_USER=admin' \
 	  'Stop/update services in a maintenance window after active tasks finish.'
 
 build:

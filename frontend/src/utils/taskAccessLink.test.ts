@@ -10,7 +10,7 @@ const ACCESS_TOKEN = `tat_${'a'.repeat(43)}`
 
 describe('task access links', () => {
   it('builds a task URL with the credential only in the fragment', () => {
-    const link = buildTaskAccessLink('tsk_test/value', ACCESS_TOKEN, 'http://10.126.126.2:3320')
+    const link = buildTaskAccessLink('tsk_test/value', ACCESS_TOKEN, 'http://192.0.2.1:3320')
     const url = new URL(link)
 
     expect(url.pathname).toBe('/tasks/tsk_test%2Fvalue')

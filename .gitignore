@@ -1,5 +1,7 @@
 .DS_Store
 .env
+.env.*
+!.env.example
 .idea/
 .vscode/
 
@@ -9,10 +11,8 @@ backend/.pytest_cache/
 backend/.ruff_cache/
 backend/*.egg-info/
 /backend/build/
-backend/**/__pycache__/
-backend/**/*.py[cod]
-scripts/__pycache__/
-tests/__pycache__/
+__pycache__/
+*.py[cod]
 
 frontend/node_modules/
 frontend/dist/

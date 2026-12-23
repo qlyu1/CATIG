@@ -6,7 +6,7 @@ import LogoMark from '@/components/common/LogoMark.vue'
 
 defineProps<{ compact?: boolean }>()
 const { t } = useI18n()
-const repositoryUrl = 'https://github.com/Yonkers/CATIG'
+const repositoryUrl = 'https://github.com/qlyu1/CATIG'
 const licenseUrl = `${repositoryUrl}/blob/main/LICENSE`
 </script>
 

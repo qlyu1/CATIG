@@ -36,7 +36,7 @@ describe.each(['zh-CN', 'en-US'])('public navigation in %s', locale => {
     expect(header.get('a[href="/methods"]').text()).toBe(locale === 'zh-CN' ? '方法' : 'Methods')
     expect(header.get('a[href="/help"]').text()).toBe(locale === 'zh-CN' ? '帮助' : 'Help')
     const footer = wrapper.get('.app-footer')
-    const repositoryUrl = 'https://github.com/Yonkers/CATIG'
+    const repositoryUrl = 'https://github.com/qlyu1/CATIG'
     const licenseUrl = `${repositoryUrl}/blob/main/LICENSE`
     expect(footer.findAll('nav a').map(a => a.attributes('href'))).toEqual(['/methods', '/help', licenseUrl, '/privacy', '/contact'])
     expect(footer.get(`a[href="${repositoryUrl}"]`).text()).toBe('Code')
